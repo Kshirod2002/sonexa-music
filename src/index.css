@@ -1,0 +1,1201 @@
+@import url('https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap');
+@import "tailwindcss";
+
+:root {
+  font-family: 'Montserrat', sans-serif;
+  color: #ffffff;
+  background: #080812;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+/* Completely hide scrollbars while keeping scrolling enabled */
+.hide-scrollbar {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+.hide-scrollbar::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+
+
+/* Sonexa Live Music Equalizer */
+
+.sonexa-equalizer-bar {
+  animation: sonexa-bar-move 0.75s ease-in-out infinite alternate;
+  transform-origin: bottom;
+}
+
+@keyframes sonexa-bar-move {
+  0% {
+    transform: scaleY(0.25);
+    opacity: 0.45;
+  }
+
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+
+  100% {
+    transform: scaleY(0.4);
+    opacity: 0.65;
+  }
+}
+
+/* Animated Neon Wave */
+
+.sonexa-wave {
+  stroke-dasharray: 18 12;
+  animation: sonexa-wave-move 3s linear infinite;
+  filter: drop-shadow(0 0 4px currentColor);
+}
+
+.sonexa-wave-one {
+  opacity: 0.9;
+}
+
+.sonexa-wave-two {
+  opacity: 0.65;
+  animation-duration: 4s;
+  animation-direction: reverse;
+}
+
+.sonexa-wave-three {
+  opacity: 0.5;
+  animation-duration: 5s;
+}
+
+@keyframes sonexa-wave-move {
+  from {
+    stroke-dashoffset: 0;
+  }
+
+  to {
+    stroke-dashoffset: -120;
+  }
+}
+
+
+/* =========================================
+   SONEXA 3D VINYL RECORD
+========================================= */
+
+.sonexa-vinyl-record {
+  position: absolute;
+  inset: 4%;
+  border-radius: 50%;
+  overflow: hidden;
+  background:
+    radial-gradient(circle,
+      #08080b 0%,
+      #111116 25%,
+      #050507 26%,
+      #19191f 27%,
+      #050507 29%,
+      #111116 48%,
+      #050507 50%,
+      #18181d 51%,
+      #050507 53%,
+      #101015 72%,
+      #030305 100%);
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    0 0 20px rgba(217, 70, 239, 0.45),
+    0 0 45px rgba(168, 85, 247, 0.25),
+    inset 0 0 25px rgba(255, 255, 255, 0.12),
+    0 15px 35px rgba(0, 0, 0, 0.7);
+  transform-style: preserve-3d;
+}
+
+/* Rotate vinyl only while music is playing */
+.sonexa-vinyl-record.is-playing {
+  animation: sonexa-vinyl-spin 18s linear infinite;
+}
+
+.sonexa-vinyl-grooves {
+  position: absolute;
+  inset: 3%;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle at center,
+      transparent 0px,
+      transparent 5px,
+      rgba(255, 255, 255, 0.16) 6px,
+      transparent 7px,
+      transparent 10px);
+  pointer-events: none;
+}
+
+.sonexa-vinyl-reflection {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(125deg,
+      transparent 25%,
+      rgba(255, 255, 255, 0.18) 43%,
+      transparent 50%,
+      rgba(217, 70, 239, 0.12) 70%,
+      transparent 85%);
+}
+
+.sonexa-vinyl-label {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100%;
+  height: 100%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 5px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  background: radial-gradient(circle, #17171b, #050505);
+  box-shadow: inset 0 0 15px rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.sonexa-vinyl-artwork {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+
+.sonexa-vinyl-center-dot {
+  position: absolute;
+  bottom: 12%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: white;
+}
+
+@keyframes sonexa-vinyl-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Neon orbit rings */
+
+.sonexa-orbit {
+  position: absolute;
+  inset: 4%;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  border-top-color: #f000ff;
+  border-bottom-color: #a855f7;
+  box-shadow:
+    0 0 10px rgba(217, 70, 239, 0.7),
+    inset 0 0 10px rgba(217, 70, 239, 0.25);
+}
+
+.sonexa-orbit-one {
+  animation: sonexa-orbit-spin 7s linear infinite;
+}
+
+.sonexa-orbit-two {
+  inset: 0;
+  border-top-color: transparent;
+  border-right-color: #e879f9;
+  border-bottom-color: transparent;
+  transform: rotateX(65deg) rotateZ(35deg);
+  animation: sonexa-orbit-spin 9s linear infinite reverse;
+}
+
+.sonexa-orbit-three {
+  inset: 10%;
+  border-left-color: #d946ef;
+  border-right-color: transparent;
+  transform: rotateX(70deg) rotateZ(-40deg);
+  animation: sonexa-orbit-spin 12s linear infinite;
+}
+
+@keyframes sonexa-orbit-spin {
+  from {
+    rotate: 0deg;
+  }
+
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* Animated equalizer */
+
+.sonexa-vinyl-equalizer {
+  width: 4px;
+  min-height: 8px;
+  border-radius: 5px 5px 0 0;
+  background: linear-gradient(to top,
+      #a855f7,
+      #e879f9,
+      #f0abfc);
+  box-shadow: 0 0 9px rgba(217, 70, 239, 0.8);
+  animation: sonexa-equalizer 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes sonexa-equalizer {
+  from {
+    transform: scaleY(0.35);
+    opacity: 0.5;
+  }
+
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+/* Respect reduced motion preferences */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .sonexa-vinyl-record,
+  .sonexa-orbit,
+  .sonexa-vinyl-equalizer {
+    animation: none;
+  }
+}
+
+
+
+
+/* =========================================
+   SONEXA 3D BOOK + DEPTH SCROLL
+========================================= */
+
+/* Main scroll container */
+.sonexa-scroll-area {
+  position: relative;
+  perspective: 1200px;
+  perspective-origin: center center;
+  transform-style: preserve-3d;
+  scroll-behavior: smooth;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #c026d3 #10091c;
+
+  background:
+    radial-gradient(ellipse at 50% 0%,
+      rgba(147, 51, 234, 0.09),
+      transparent 45%),
+    #090812;
+}
+
+/* Chrome, Edge and Safari scrollbar */
+.sonexa-scroll-area::-webkit-scrollbar {
+  width: 9px;
+}
+
+.sonexa-scroll-area::-webkit-scrollbar-track {
+  background: #10091c;
+  border-left: 1px solid rgba(217, 70, 239, 0.12);
+  border-radius: 20px;
+}
+
+.sonexa-scroll-area::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg,
+      #e879f9,
+      #a855f7,
+      #6d28d9);
+  border: 2px solid #10091c;
+  border-radius: 20px;
+  box-shadow: 0 0 12px rgba(217, 70, 239, 0.5);
+}
+
+.sonexa-scroll-area::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg,
+      #f0abfc,
+      #d946ef,
+      #9333ea);
+}
+
+/* =========================================
+   SELECTED 3D BOOK PAGES
+========================================= */
+
+.sonexa-scroll-area .sonexa-book-page {
+  position: relative;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  transform-origin: center center;
+}
+
+/* Subtle page edge */
+.sonexa-scroll-area .sonexa-book-page::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  border-top: 1px solid rgba(232, 121, 249, 0.12);
+
+  background: linear-gradient(135deg,
+      rgba(217, 70, 239, 0.045),
+      transparent 35%,
+      transparent 70%,
+      rgba(168, 85, 247, 0.035));
+}
+
+/* Scroll-driven 3D movement */
+@supports (animation-timeline: view()) {
+  .sonexa-scroll-area .sonexa-book-page {
+    animation: sonexa-book-page-turn linear both;
+    animation-timeline: view(block);
+    animation-range: entry 0% exit 100%;
+  }
+}
+
+@keyframes sonexa-book-page-turn {
+  0% {
+    transform:
+      perspective(1200px) rotateX(3deg) translateY(12px) scale(0.99);
+    opacity: 0.85;
+  }
+
+  50% {
+    transform:
+      perspective(1200px) rotateX(0deg) translateY(0) scale(1);
+    opacity: 1;
+  }
+
+  100% {
+    transform:
+      perspective(1200px) rotateX(-3deg) translateY(-12px) scale(0.99);
+    opacity: 0.85;
+  }
+}
+
+/* Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .sonexa-scroll-area {
+    scroll-behavior: auto;
+  }
+
+  .sonexa-scroll-area .sonexa-book-page {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
+/* =========================================
+   SONEXA - LEFT HALF 3D PAGE TURN
+========================================= */
+
+.sonexa-featured {
+  position: relative;
+  perspective: 1400px;
+  perspective-origin: left center;
+  transform-style: preserve-3d;
+  isolation: isolate;
+}
+
+/* Right half - static */
+.sonexa-featured-image-right {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  clip-path: inset(0 0 0 50%);
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* Left half - animated */
+.sonexa-featured-image-left {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+
+  /* Show only the left half */
+  clip-path: inset(0 50% 0 0);
+
+  /* 3D book-page hinge */
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+
+  z-index: 2;
+  pointer-events: none;
+
+  /* Depth and page-edge shadow */
+  filter:
+    drop-shadow(12px 0 8px rgba(0, 0, 0, 0.45)) drop-shadow(3px 0 3px rgba(255, 255, 255, 0.12));
+
+  animation: sonexa-realistic-page-flip 1.4s cubic-bezier(0.22, 0.75, 0.25, 1) both;
+
+  will-change: transform, filter;
+}
+
+@keyframes sonexa-realistic-page-flip {
+  0% {
+    transform: rotateY(-115deg);
+    filter:
+      brightness(0.35) drop-shadow(24px 0 18px rgba(0, 0, 0, 0.65));
+  }
+
+  35% {
+    transform: rotateY(-65deg);
+    filter:
+      brightness(0.55) drop-shadow(20px 0 15px rgba(0, 0, 0, 0.55));
+  }
+
+  65% {
+    transform: rotateY(-25deg);
+    filter:
+      brightness(0.8) drop-shadow(12px 0 10px rgba(0, 0, 0, 0.4));
+  }
+
+  85% {
+    transform: rotateY(5deg);
+    filter:
+      brightness(0.95) drop-shadow(5px 0 5px rgba(0, 0, 0, 0.25));
+  }
+
+  100% {
+    transform: rotateY(0deg);
+    filter:
+      brightness(1) drop-shadow(2px 0 3px rgba(0, 0, 0, 0.15));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sonexa-featured-image-left {
+    animation: none !important;
+    transform: none !important;
+    filter: none !important;
+  }
+}
+
+/* =========================================
+   SONEXA - FIRST LOAD 3D CAROUSEL INTRO
+========================================= */
+
+.sonexa-intro-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at center,
+      rgba(91, 33, 182, 0.35),
+      rgba(10, 5, 24, 0.98) 75%);
+  perspective: 1200px;
+  animation: sonexa-intro-fade-out 4.5s ease forwards;
+}
+
+.sonexa-intro-scene {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  perspective: 1200px;
+  transform-style: preserve-3d;
+}
+
+.sonexa-intro-track {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  animation: sonexa-carousel-360 4.5s cubic-bezier(0.45, 0, 0.25, 1) forwards;
+}
+
+.sonexa-intro-panel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: clamp(130px, 19vw, 165px);
+  height: clamp(95px, 14vw, 120px);
+  overflow: hidden;
+  border: 1px solid rgba(217, 70, 239, 0.65);
+  border-radius: 12px;
+  background: #160d27;
+  box-shadow:
+    0 0 12px rgba(217, 70, 239, 0.35),
+    0 0 30px rgba(147, 51, 234, 0.2),
+    0 18px 35px rgba(0, 0, 0, 0.65),
+    inset 0 1px 2px rgba(255, 255, 255, 0.25);
+  backface-visibility: hidden;
+}
+
+.sonexa-intro-panel img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  filter: saturate(1.15) contrast(1.08);
+}
+
+/* Subtle glass lighting */
+.sonexa-intro-panel {
+  outline: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sonexa-intro-title {
+  position: absolute;
+  bottom: 12%;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  pointer-events: none;
+  animation: sonexa-intro-title-glow 1.5s ease-in-out infinite alternate;
+}
+
+.sonexa-intro-title span {
+  color: white;
+  font-size: clamp(22px, 5vw, 38px);
+  font-weight: 900;
+  letter-spacing: 8px;
+  text-shadow: 0 0 20px rgba(217, 70, 239, 0.9);
+}
+
+.sonexa-intro-title p {
+  margin-top: 5px;
+  color: #e9b5ff;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 5px;
+}
+
+@keyframes sonexa-carousel-360 {
+  from {
+    transform: rotateY(0deg);
+  }
+
+  to {
+    transform: rotateY(360deg);
+  }
+}
+
+@keyframes sonexa-intro-fade-out {
+
+  0%,
+  82% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@keyframes sonexa-intro-title-glow {
+  from {
+    opacity: 0.7;
+    transform: scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .sonexa-intro-track,
+  .sonexa-intro-title {
+    animation: none !important;
+  }
+
+  .sonexa-intro-overlay {
+    animation-duration: 0.5s;
+  }
+}
+
+
+/* Sonexa rotating song title ring */
+.sonexa-track-ring {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  animation: sonexa-title-rotate 12s linear infinite;
+}
+
+.sonexa-track-ring svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.sonexa-track-ring text {
+  fill: #ffffff;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+}
+
+@keyframes sonexa-title-rotate {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+
+/* Sonexa 3D Floating Music */
+
+.sonexa-floating-music {
+  isolation: isolate;
+}
+
+.sonexa-music-glow {
+  background:
+    radial-gradient(ellipse at 50% 90%, rgba(126, 34, 206, 0.24), transparent 65%),
+    linear-gradient(to top, rgba(13, 8, 32, 0.2), transparent);
+}
+
+.sonexa-note {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sonexa-note-float 3.5s ease-in-out infinite;
+}
+
+.note-two {
+  animation-delay: -1s;
+}
+
+.note-three {
+  animation-delay: -2s;
+}
+
+.note-four {
+  animation-delay: -1.5s;
+}
+
+@keyframes sonexa-note-float {
+
+  0%,
+  100% {
+    transform: translateY(0) rotate(-5deg);
+  }
+
+  50% {
+    transform: translateY(-12px) rotate(7deg);
+  }
+}
+
+.sonexa-sparkle {
+  animation: sonexa-sparkle 2s ease-in-out infinite alternate;
+}
+
+@keyframes sonexa-sparkle {
+  from {
+    opacity: 0.2;
+    transform: scale(0.7);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1.5);
+  }
+}
+
+.sonexa-equalizer {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: sonexa-equalizer 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes sonexa-equalizer {
+  from {
+    transform: scaleY(0.45);
+    opacity: 0.5;
+  }
+
+  to {
+    transform: scaleY(1.2);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .sonexa-note,
+  .sonexa-sparkle,
+  .sonexa-equalizer {
+    animation: none;
+  }
+}
+
+
+/* Sonexa mobile featured banner */
+@media (max-width: 639px) {
+  .sonexa-featured {
+    height: 230px;
+    min-height: 230px;
+  }
+
+  .sonexa-vinyl-wrap {
+    width: 150px;
+    height: 150px;
+    right: 0px;
+    top: 15%;
+    transform: translateY(-50%);
+    translate: 0 0;
+  }
+
+  .sonexa-featured-image-left,
+  .sonexa-featured-image-right {
+    object-position: center;
+  }
+
+  .sonexa-vinyl-equalizer {
+    width: 3px;
+  }
+}
+
+/* Mobile featured content spacing */
+@media (max-width: 639px) {
+  .sonexa-featured-content {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  .sonexa-featured-content>p {
+    max-width: 62%;
+    font-size: 11px;
+    line-height: 1.6;
+  }
+}
+
+/* Remove top line from Trending section */
+.sonexa-scroll-area .sonexa-trending-section::after {
+  border-top: none;
+}
+
+
+
+
+/* Sonexa continuous 3D rotation + bottom rise */
+
+@keyframes sonexaRise {
+  from {
+    translate: 0 100%;
+    scale: 0.85;
+    opacity: 0;
+  }
+
+  to {
+    translate: 0 0;
+    scale: 1;
+    opacity: 1;
+  }
+}
+
+@keyframes sonexaRotate {
+  from {
+    rotate: y 0deg;
+  }
+
+  to {
+    rotate: y 360deg;
+  }
+}
+
+.sonexa-player-enter {
+  transform-style: preserve-3d;
+  animation:
+    sonexaRise 1000ms cubic-bezier(0.22, 1, 0.36, 1) 1 both,
+    sonexaRotate 1000ms linear 1 both;
+}
+
+.sonexa-backdrop-enter {
+  animation: sonexaBackdropFade 400ms ease-out both;
+}
+
+@keyframes sonexaBackdropFade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+
+@keyframes softZoom {
+
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(0.9);
+  }
+}
+
+
+
+@keyframes category3DRotate {
+
+  0%,
+  100% {
+    transform: perspective(800px) rotateX(0deg) rotateY(0deg);
+  }
+
+  25% {
+    transform: perspective(800px) rotateX(3deg) rotateY(-4deg);
+  }
+
+  50% {
+    transform: perspective(800px) rotateX(-2deg) rotateY(4deg);
+  }
+
+  75% {
+    transform: perspective(800px) rotateX(3deg) rotateY(2deg);
+  }
+}
+
+
+
+/* Mobile 3D Circular Category Carousel */
+.mobile-category-carousel {
+  width: 100%;
+  height: 130px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1000px;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.mobile-category-ring {
+  width: 150px;
+  height: 100px;
+  position: relative;
+  transform-style: preserve-3d;
+  animation: mobileCategoryRingRotate 24s linear infinite;
+  touch-action: pan-y;
+}
+
+.mobile-category-ring-card {
+  position: absolute;
+  inset: 0;
+  width: 150px;
+  min-height: 100px;
+  backface-visibility: visible;
+  transform-style: preserve-3d;
+}
+
+.mobile-category-ring-card:nth-child(1) {
+  transform: rotateY(0deg) translateZ(150px);
+}
+
+.mobile-category-ring-card:nth-child(2) {
+  transform: rotateY(60deg) translateZ(150px);
+}
+
+.mobile-category-ring-card:nth-child(3) {
+  transform: rotateY(120deg) translateZ(150px);
+}
+
+.mobile-category-ring-card:nth-child(4) {
+  transform: rotateY(180deg) translateZ(150px);
+}
+
+.mobile-category-ring-card:nth-child(5) {
+  transform: rotateY(240deg) translateZ(150px);
+}
+
+.mobile-category-ring-card:nth-child(6) {
+  transform: rotateY(300deg) translateZ(150px);
+}
+
+@keyframes mobileCategoryRingRotate {
+  from {
+    transform: rotateY(0deg);
+  }
+
+  to {
+    transform: rotateY(360deg);
+  }
+}
+
+
+/* Mobile featured banner */
+.sonexa-featured-image-mobile {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  display: block;
+  z-index: 1;
+}
+
+@media (max-width: 767px) {
+  .sonexa-featured {
+    width: 100%;
+    height: auto !important;
+    min-height: 0 !important;
+    aspect-ratio: 3 / 2;
+    overflow: hidden;
+  }
+}
+
+
+
+
+
+/* =========================================
+   SONEXA FEATURED - RESPONSIVE IMAGE FIT
+   Desktop: 16:9
+   Mobile: 3:2
+========================================= */
+
+/* Laptop and desktop */
+@media (min-width: 768px) {
+  .sonexa-featured {
+    width: 100%;
+    height: auto !important;
+    min-height: 0 !important;
+    aspect-ratio: 21 / 9;
+    overflow: hidden;
+    position: relative;
+    isolation: isolate;
+    perspective: 1400px;
+    perspective-origin: left center;
+    transform-style: preserve-3d;
+  }
+
+  /* Both image halves use identical dimensions */
+  .sonexa-featured-image-left,
+  .sonexa-featured-image-right {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+  }
+
+  /* Static right half */
+  .sonexa-featured-image-right {
+    clip-path: inset(0 0 0 50%);
+    z-index: 1;
+  }
+
+  /* Animated left half */
+  .sonexa-featured-image-left {
+    clip-path: inset(0 50% 0 0);
+    transform-origin: left center;
+    transform-style: preserve-3d;
+    backface-visibility: hidden;
+    z-index: 2;
+
+    filter:
+      drop-shadow(12px 0 8px rgba(0, 0, 0, 0.45)) drop-shadow(3px 0 3px rgba(255, 255, 255, 0.12));
+
+    animation:
+      sonexa-realistic-page-flip 1.4s cubic-bezier(0.22, 0.75, 0.25, 1) both;
+
+    will-change: transform, filter;
+  }
+
+  /* Center the vinyl inside the wider banner */
+  /* .sonexa-vinyl-wrap {
+        width: clamp(190px, 24vw, 260px) !important;
+        height: clamp(190px, 24vw, 260px) !important;
+
+        right: -10% !important;
+        top: 50% !important;
+
+        transform: translateY(-50%) !important;
+        translate: 0 0 !important;
+    } */
+  /* Desktop: Move vinyl towards the far right */
+  .sonexa-vinyl-wrap {
+    position: absolute !important;
+
+    width: clamp(190px, 22vw, 260px) !important;
+    height: clamp(190px, 22vw, 260px) !important;
+
+    right: -8% !important;
+    left: auto !important;
+
+    top: 50% !important;
+
+    transform: translateY(-50%) !important;
+    translate: 0 0 !important;
+
+    z-index: 20;
+  }
+
+  /* Keep content above background and animations */
+  .sonexa-featured-content {
+    position: relative;
+    z-index: 30;
+    height: 100%;
+  }
+}
+
+/* Mobile and tablet */
+@media (max-width: 767px) {
+  .sonexa-featured {
+    width: 100%;
+    height: auto !important;
+    min-height: 0 !important;
+    aspect-ratio: 3 / 2;
+    overflow: hidden;
+  }
+
+  .sonexa-featured-image-mobile {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center;
+    display: block;
+    z-index: 1;
+  }
+
+  .sonexa-featured-image-left,
+  .sonexa-featured-image-right {
+    display: none;
+  }
+}
+
+/* Respect reduced-motion accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .sonexa-featured-image-left {
+    animation: none !important;
+    transform: none !important;
+    filter: none !important;
+  }
+
+  .sonexa-intro-overlay {
+    animation-duration: 0.5s;
+  }
+}
+
+
+/* =========================================
+   SONEXA MOBILE 3D PAGE FLIP
+   Mobile image ratio: 3:2
+========================================= */
+
+@media (max-width: 767px) {
+
+  .sonexa-featured {
+    width: 100%;
+    height: auto !important;
+    min-height: 0 !important;
+    aspect-ratio: 3 / 2;
+    overflow: hidden;
+
+    perspective: 1000px;
+    perspective-origin: left center;
+    transform-style: preserve-3d;
+  }
+
+  /* Both mobile image layers */
+  .sonexa-featured-mobile-left,
+  .sonexa-featured-mobile-right {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+
+    object-fit: cover;
+    object-position: center;
+
+    pointer-events: none;
+  }
+
+  /* Right half stays visible */
+  .sonexa-featured-mobile-right {
+    clip-path: inset(0 0 0 50%);
+    z-index: 1;
+  }
+
+  /* Left half performs 3D page flip */
+  .sonexa-featured-mobile-left {
+    clip-path: inset(0 50% 0 0);
+
+    transform-origin: left center;
+    transform-style: preserve-3d;
+    backface-visibility: hidden;
+
+    z-index: 2;
+
+    filter:
+      drop-shadow(8px 0 6px rgba(0, 0, 0, 0.45)) drop-shadow(2px 0 3px rgba(255, 255, 255, 0.12));
+
+    animation:
+      sonexa-realistic-page-flip 1.4s cubic-bezier(0.22, 0.75, 0.25, 1) both;
+
+    will-change: transform, filter;
+  }
+
+  /* Keep featured content above the images */
+  .sonexa-featured-content {
+    position: relative;
+    z-index: 30;
+  }
+}
+
+/* Reduced motion accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .sonexa-featured-mobile-left {
+    animation: none !important;
+    transform: none !important;
+    filter: none !important;
+  }
+}
