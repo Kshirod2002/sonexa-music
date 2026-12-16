@@ -1,5 +1,4 @@
 import {
-  useCallback,
   useEffect,
   useMemo,
   useState,
@@ -13,7 +12,6 @@ import AdminPanel from './components/AdminPanel';
 import PlaylistSection from './components/PlaylistSection';
 import MusicPlayer from './components/MusicPlayer';
 import ArtistsContent from './components/ArtistsContent';
-import SplashScreen from './components/SplashScreen';
 
 import {
   useSupabaseMusic,
@@ -36,26 +34,6 @@ import { useMusicData } from './hooks/useMusicData';
 import { useMusicPlayback } from './hooks/useMusicPlayback';
 
 export default function App() {
-  
-// Sonexa startup splash screen - once per browser session
-const [showSplash, setShowSplash] = useState(() => {
-    try {
-        return sessionStorage.getItem('sonexa_splash_shown') !== 'true';
-    } catch {
-        return true;
-    }
-});
-
-const handleSplashComplete = useCallback(() => {
-    try {
-        sessionStorage.setItem('sonexa_splash_shown', 'true');
-    } catch {
-        // Continue even if session storage is unavailable.
-    }
-
-    setShowSplash(false);
-}, []);
-
   // Music data and API management
   const {
     trendingTracks,
@@ -147,7 +125,7 @@ const handleSplashComplete = useCallback(() => {
     setAdminError,
     setShowAdminPanel,
   });
- 
+
   const {
     supabaseSongs,
     libraryLoading,
@@ -185,22 +163,7 @@ const handleSplashComplete = useCallback(() => {
     setAdminMessage,
     setAdminError,
   });
- // Calculate startup progress from actual initialization states.
-  const startupTasks = [
-    !isLoading,
-    !libraryLoading,
-    !authChecking,
-  ];
 
-  const completedStartupTasks = startupTasks.filter(
-    Boolean
-  ).length;
-
-  const loadingProgress = Math.round(
-    (completedStartupTasks / startupTasks.length) * 100
-  );
-
-  const isAppReady = startupTasks.every(Boolean);
   const {
     showLibrary,
     showPlaylists,
@@ -434,7 +397,6 @@ const handleSplashComplete = useCallback(() => {
 
   // Main application layout.
   return (
-    <>
     <div
       id="home"
       className="flex h-screen min-h-0 w-full overflow-hidden bg-[#090914] text-white"
@@ -647,14 +609,5 @@ const handleSplashComplete = useCallback(() => {
         </div>
       </div>
     </div>
-    {/* Sonexa animated splash screen */}
-    {showSplash && (
-        <SplashScreen
-            onComplete={handleSplashComplete}
-            progress={loadingProgress}
-            isAppReady={isAppReady}
-        />
-    )}
-    </>
   );
 }
