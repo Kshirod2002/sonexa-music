@@ -13,9 +13,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
 
       includeAssets: [
-        'assets/apple-touch-icon.png',
-        'assets/favicon_img.png',
-      ],
+  'assets/apple-touch-icon.png',
+  'assets/favicon_img.png',
+],
 
       manifest: {
         name: 'Sonexa Music',
@@ -28,24 +28,24 @@ export default defineConfig({
         start_url: '/',
         scope: '/',
 
-        icons: [
-          {
-            src: '/assets/pwa-192x192.png',
-            sizes: '192x192',
-            type: 'image/png',
-          },
-          {
-            src: '/assets/pwa-512x512.png',
-            sizes: '512x512',
-            type: 'image/png',
-          },
-          {
-            src: '/assets/pwa-512x512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'any maskable',
-          },
-        ],
+         icons: [
+    {
+      src: '/assets/pwa-192x192.png',
+      sizes: '192x192',
+      type: 'image/png',
+    },
+    {
+      src: '/assets/pwa-512x512.png',
+      sizes: '512x512',
+      type: 'image/png',
+    },
+    {
+      src: '/assets/pwa-512x512.png',
+      sizes: '512x512',
+      type: 'image/png',
+      purpose: 'any maskable',
+    },
+  ],
       },
     }),
   ],
