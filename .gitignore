@@ -11,3 +11,11 @@ dist/
 
 # Supabase local temporary files
 supabase/.temp/
+
+
+# Android signing keys
+*.jks
+*.keystore
+
+# Android IDE files
+android/.idea/

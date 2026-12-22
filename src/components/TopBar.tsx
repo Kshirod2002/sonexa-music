@@ -1,4 +1,3 @@
-
 import { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -420,9 +419,9 @@ export default function TopBar({
               title={isVoiceListening ? 'Stop voice assistant' : 'Start voice assistant'}
               disabled={!isVoiceSupported}
               onClick={isVoiceListening ? onStopVoice : onStartVoice}
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-white shadow-[0_0_15px_rgba(217,70,239,0.55)] transition-all ${isVoiceListening
-                ? 'border-fuchsia-200 bg-fuchsia-600 animate-pulse'
-                : 'border-fuchsia-300/40 bg-gradient-to-br from-purple-500 to-fuchsia-700'
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-all ${isVoiceListening
+                  ? 'border-fuchsia-200 bg-fuchsia-600 text-white shadow-[0_0_15px_rgba(217,70,239,0.55)] animate-pulse'
+                  : 'border-gray-400/40 bg-gray-500/15 text-gray-400 shadow-none'
                 } disabled:cursor-not-allowed disabled:opacity-40`}
             >
               <Mic size={22} />
@@ -545,8 +544,8 @@ export default function TopBar({
               disabled={!isVoiceSupported}
               onClick={isVoiceListening ? onStopVoice : onStartVoice}
               className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-all ${isVoiceListening
-                  ? 'border-fuchsia-300 bg-fuchsia-600 text-white shadow-[0_0_15px_rgba(217,70,239,0.7)] animate-pulse'
-                  : 'border-purple-400/40 bg-purple-900/60 text-fuchsia-300 hover:border-fuchsia-300 hover:bg-purple-700 hover:text-white'
+                ? 'border-fuchsia-300 bg-fuchsia-600 text-white shadow-[0_0_15px_rgba(217,70,239,0.7)] animate-pulse'
+                : 'border-purple-400/40 bg-purple-900/60 text-fuchsia-300 hover:border-fuchsia-300 hover:bg-purple-700 hover:text-white'
                 } disabled:cursor-not-allowed disabled:opacity-40`}
             >
               <Mic size={19} />

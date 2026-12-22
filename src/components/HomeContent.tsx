@@ -6,21 +6,18 @@ import type {
 } from '../services/audius';
 import TopBar from './TopBar';
 import FeaturedCarousel from './FeaturedCarousel';
-
 import type { MusicCardData, MusicSectionData } from '../data';
 import type { RegionalCategory } from '../types/music';
 import type { AudiusTrack } from '../services/audius';
 import type { JioSaavnTrack } from '../services/jiosaavn';
-
-import { getArtworkUrl, searchTracks, } from '../services/audius';
-
+import { getArtworkUrl } from '../services/audius';
+import { searchJioSaavnSongs } from '../services/jiosaavn';
 import { Play, Heart, Flame, Music2, CirclePlus, ArrowDown, Headphones, ChevronDown, ChevronUp, Sparkles, } from 'lucide-react';
 
 type HomeContentProps = {
     isLoading: boolean;
     isPlaying: boolean;
     apiError: string | null;
-
     updatedMusicSections: MusicSectionData[];
     selectedTrack: AudiusTrack | null;
     activePlaybackQueue: AudiusTrack[];
@@ -60,6 +57,7 @@ type HomeContentProps = {
 
     // Search
     focusSearch: boolean;
+    voiceSearchQuery: string;
     onSearchFocused: () => void;
     onOpenLikedSongs: () => void;
 
@@ -134,6 +132,7 @@ export default function HomeContent({
     onPlayTrack,
 
     focusSearch,
+    voiceSearchQuery,
     onSearchFocused,
     onOpenLikedSongs,
 
@@ -167,7 +166,7 @@ export default function HomeContent({
     const [visibleLanguageCount, setVisibleLanguageCount] = useState(10);
     // Search states
     const [searchQuery, setSearchQuery] = useState('');
-    const [searchResults, setSearchResults] = useState<AudiusTrack[]>([]);
+    const [searchResults, setSearchResults] = useState<JioSaavnTrack[]>([]);
     const [searchLoading, setSearchLoading] = useState(false);
     const [searchError, setSearchError] = useState<string | null>(null);
 
@@ -416,7 +415,15 @@ export default function HomeContent({
     const handleSearch = (query: string) => {
         setSearchQuery(query);
     };
+    useEffect(() => {
+        const query = voiceSearchQuery.trim();
 
+        if (!query) return;
+
+        setSearchQuery(query);
+        onSearchFocused();
+    }, [voiceSearchQuery, onSearchFocused]);
+    
     // Search Audius tracks with a small debounce
     useEffect(() => {
         const query = searchQuery.trim();
@@ -435,7 +442,7 @@ export default function HomeContent({
             setSearchError(null);
 
             try {
-                const results = await searchTracks(query, 30);
+                const results = await searchJioSaavnSongs(query, 30);
 
                 if (!cancelled) {
                     setSearchResults(results);
@@ -446,7 +453,7 @@ export default function HomeContent({
                     setSearchResults([]);
                 }
 
-                console.error('Audius search error:', error);
+                console.error('JioSaavn search error:', error);
             } finally {
                 if (!cancelled) {
                     setSearchLoading(false);
@@ -489,44 +496,44 @@ export default function HomeContent({
         }
 
         // Fetch the next songs immediately on the first View More click.
-      // Fetch the next songs immediately on the first View More click.
-if (
-  category === 'hindi' ||
-  category === 'punjabi' ||
-  category === 'sambalpuri' ||
-  category === 'bhojpuri' ||
-  category === 'ollywood' ||
-  category === 'bhajan'
-) {
-  if (loadingCategory !== null) return;
+        // Fetch the next songs immediately on the first View More click.
+        if (
+            category === 'hindi' ||
+            category === 'punjabi' ||
+            category === 'sambalpuri' ||
+            category === 'bhojpuri' ||
+            category === 'ollywood' ||
+            category === 'bhajan'
+        ) {
+            if (loadingCategory !== null) return;
 
-  try {
-    // Bhajan reveals the next 10 visible songs.
-    const nextSongIndex =
-      category === 'bhajan'
-        ? visibleCategoryCounts.bhajan
-        : tracks.length;
+            try {
+                // Bhajan reveals the next 10 visible songs.
+                const nextSongIndex =
+                    category === 'bhajan'
+                        ? visibleCategoryCounts.bhajan
+                        : tracks.length;
 
-    await onLoadMoreCategory(category);
+                await onLoadMoreCategory(category);
 
-    setVisibleCategoryCounts((previous) => ({
-      ...previous,
-      [category]:
-        category === 'bhajan'
-          ? previous.bhajan + 10
-          : Math.max(previous[category], nextSongIndex + 10),
-    }));
+                setVisibleCategoryCounts((previous) => ({
+                    ...previous,
+                    [category]:
+                        category === 'bhajan'
+                            ? previous.bhajan + 10
+                            : Math.max(previous[category], nextSongIndex + 10),
+                }));
 
-    setPendingScrollTarget({
-      category,
-      index: nextSongIndex,
-    });
-  } catch (error) {
-    console.error(`Unable to load more ${category} songs:`, error);
-  }
+                setPendingScrollTarget({
+                    category,
+                    index: nextSongIndex,
+                });
+            } catch (error) {
+                console.error(`Unable to load more ${category} songs:`, error);
+            }
 
-  return;
-}
+            return;
+        }
 
         // Other regional categories: Keep their existing behavior.
         if (loadingCategory !== null) return;
@@ -830,7 +837,8 @@ if (
                                         >
                                             <button
                                                 type="button"
-                                                onClick={() => onPlayTrack(track)}
+                                                // onClick={() => onPlayTrack(track)}
+                                                onClick={() => onPlayTrack(track, searchResults)}
                                                 className="flex cursor-pointer min-w-0 flex-1 items-center gap-3 text-left"
                                             >
                                                 {artwork ? (
@@ -851,9 +859,10 @@ if (
                                                     </p>
 
                                                     <p className="truncate text-xs text-gray-400">
-                                                        {track.user?.name ||
+                                                        {track.artist ||
+                                                            track.user?.name ||
                                                             track.user?.handle ||
-                                                            'Audius Artist'}
+                                                            'Unknown Artist'}
                                                     </p>
                                                 </div>
                                             </button>

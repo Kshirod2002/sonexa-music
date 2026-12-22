@@ -1,6 +1,10 @@
-
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-
+import {
+    useCallback,
+    useEffect,
+    useRef,
+    useState,
+    type FormEvent,
+} from 'react';
 import {
     Search,
     Play,
@@ -26,10 +30,7 @@ import {
     getPlaylistArtworkUrl,
 } from '../services/audius';
 
-// ---------------------------------------------
 // Types
-// ---------------------------------------------
-
 interface PlaylistSectionProps {
     onPlayTrack: (
         track: AudiusTrack,
@@ -38,6 +39,9 @@ interface PlaylistSectionProps {
     activeTrackId: string | null;
     isPlaying: boolean;
     onBackHome: () => void;
+    onRegisterAndroidBackHandler?: (
+        handler: (() => boolean) | null
+    ) => void;
 }
 
 type LanguageCategory = {
@@ -47,10 +51,7 @@ type LanguageCategory = {
 
 type LanguageFilter = 'All' | keyof typeof LANGUAGE_CATEGORIES;
 
-// ---------------------------------------------
 // Language search categories
-// ---------------------------------------------
-
 const LANGUAGE_CATEGORIES = {
     English: {
         label: '🇬🇧 English',
@@ -124,15 +125,13 @@ const LANGUAGE_FILTERS = Object.keys(
     LANGUAGE_CATEGORIES
 ) as (keyof typeof LANGUAGE_CATEGORIES)[];
 
-// ---------------------------------------------
 // Component
-// ---------------------------------------------
-
 export default function PlaylistSection({
     onPlayTrack,
     activeTrackId,
     isPlaying,
     onBackHome,
+    onRegisterAndroidBackHandler,
 }: PlaylistSectionProps) {
     // Main playlists
     const [trendingPlaylists, setTrendingPlaylists] =
@@ -177,10 +176,7 @@ export default function PlaylistSection({
     const languageRequestId = useRef(0);
     const playlistRequestId = useRef(0);
 
-    // ---------------------------------------------
     // Load trending and new release playlists
-    // ---------------------------------------------
-
     useEffect(() => {
         let active = true;
 
@@ -243,10 +239,7 @@ export default function PlaylistSection({
         };
     }, []);
 
-    // ---------------------------------------------
     // Load playlists by selected language
-    // ---------------------------------------------
-
     useEffect(() => {
         const requestId = ++languageRequestId.current;
 
@@ -342,10 +335,7 @@ export default function PlaylistSection({
         };
     }, [selectedLanguage]);
 
-    // ---------------------------------------------
     // Search playlists
-    // ---------------------------------------------
-
     const handleSearch = async (
         event: FormEvent<HTMLFormElement>
     ) => {
@@ -388,10 +378,7 @@ export default function PlaylistSection({
         setSearchError('');
     };
 
-    // ---------------------------------------------
     // Open playlist and load songs
-    // ---------------------------------------------
-
     const handleSelectPlaylist = async (
         playlist: AudiusPlaylist
     ) => {
@@ -448,43 +435,55 @@ export default function PlaylistSection({
         }
     };
 
-    // ---------------------------------------------
     // Play individual song and highlight it
-    // ---------------------------------------------
-
     const handlePlayTrack = (track: AudiusTrack) => {
         if (!track?.id) return;
 
         onPlayTrack(track, playlistTracks);
     };
 
-    // ---------------------------------------------
     // Play first song in playlist
-    // ---------------------------------------------
-
     const handlePlayPlaylist = () => {
         if (playlistTracks.length === 0) return;
 
         handlePlayTrack(playlistTracks[0]);
     };
 
-    // ---------------------------------------------
     // Close selected playlist
-    // ---------------------------------------------
-
-    const handleClosePlaylist = () => {
+    const handleClosePlaylist = useCallback(() => {
         playlistRequestId.current += 1;
 
         setSelectedPlaylist(null);
         setPlaylistTracks([]);
         setTrackError('');
         setIsLoadingTracks(false);
-    };
+    }, []);
 
-    // ---------------------------------------------
+    // Register Android system Back handler.
+    useEffect(() => {
+        if (!onRegisterAndroidBackHandler) return;
+
+        const androidBackHandler = () => {
+            if (!selectedPlaylist) {
+                return false;
+            }
+
+            handleClosePlaylist();
+            return true;
+        };
+
+        onRegisterAndroidBackHandler(androidBackHandler);
+
+        return () => {
+            onRegisterAndroidBackHandler(null);
+        };
+    }, [
+        selectedPlaylist,
+        handleClosePlaylist,
+        onRegisterAndroidBackHandler,
+    ]);
+
     // Playlist card
-    // ---------------------------------------------
-
     const renderPlaylistCard = (
         playlist: AudiusPlaylist
     ) => {
@@ -540,10 +539,7 @@ export default function PlaylistSection({
         );
     };
 
-    // ---------------------------------------------
     // Playlist grid
-    // ---------------------------------------------
-
     const renderPlaylistGrid = (
         title: string,
         playlists: AudiusPlaylist[]
@@ -571,18 +567,12 @@ export default function PlaylistSection({
         </section>
     );
 
-    // ---------------------------------------------
     // Selected playlist artwork
-    // ---------------------------------------------
-
     const selectedArtwork = selectedPlaylist
         ? getPlaylistArtworkUrl(selectedPlaylist.artwork)
         : '';
 
-    // ---------------------------------------------
     // Render
-    // ---------------------------------------------
-
     return (
         <main className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden hide-scrollbar bg-[#090914] px-4 pb-16 pt-4 text-white sm:px-6">
             {/* Mobile Back to Home Button */}

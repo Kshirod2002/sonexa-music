@@ -1,9 +1,6 @@
-import {
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
-
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { App as CapacitorApp } from '@capacitor/app';
 import Sidebar from './components/Sidebar';
 import HomeContent from './components/HomeContent';
 import YourLibrary from './components/YourLibrary';
@@ -12,7 +9,8 @@ import AdminPanel from './components/AdminPanel';
 import PlaylistSection from './components/PlaylistSection';
 import MusicPlayer from './components/MusicPlayer';
 import ArtistsContent from './components/ArtistsContent';
-
+import { AnimatePresence, motion } from 'framer-motion';
+import { LogOut } from 'lucide-react';
 import {
   useSupabaseMusic,
   toSonexaTrack,
@@ -30,10 +28,38 @@ import { useMusicPlayer } from './hooks/useMusicPlayer';
 
 import { useLikedSongs } from './hooks/useLikedSongs';
 import { useVoiceAssistant } from './hooks/useVoiceAssistant';
+import {
+  searchJioSaavnSongs,
+  searchJioSaavnArtists,
+  getJioSaavnArtistSongs,
+} from './services/jiosaavn';
 import { useMusicData } from './hooks/useMusicData';
 import { useMusicPlayback } from './hooks/useMusicPlayback';
 
 export default function App() {
+  const androidArtistBackHandlerRef = useRef<
+    (() => boolean) | null
+  >(null);
+  const androidPlaylistBackHandlerRef = useRef<
+    (() => boolean) | null
+  >(null);
+
+  const androidBackPressTimeRef = useRef(0);
+  const [showAndroidExitHint, setShowAndroidExitHint] =
+    useState(false);
+  // Automatically hide Android exit hint after 2 seconds.
+  useEffect(() => {
+    if (!showAndroidExitHint) return;
+
+    const timeoutId = window.setTimeout(() => {
+      setShowAndroidExitHint(false);
+    }, 2000);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [showAndroidExitHint]);
+
   // Music data and API management
   const {
     trendingTracks,
@@ -82,6 +108,8 @@ export default function App() {
     setIsPlaying,
     playbackCommand,
     setPlaybackCommand,
+    playbackAction,
+    setPlaybackAction,
     selectedTrack,
     setSelectedTrack,
     playbackQueue,
@@ -105,6 +133,7 @@ export default function App() {
   } = useLikedSongs();
 
   const [showAdminPanel, setShowAdminPanel] = useState(false);
+  const [voiceSearchQuery, setVoiceSearchQuery] = useState('');
   const [adminLoading, setAdminLoading] = useState(false);
   const [adminMessage, setAdminMessage] = useState('');
   const [adminError, setAdminError] = useState('');
@@ -201,6 +230,7 @@ export default function App() {
   const allTracks = useMemo(() => {
     const combined: AudiusTrack[] = [
       ...trendingTracks,
+      ...kPopTracks,
       ...bollywoodTracks,
       ...hindiTracks,
       ...southIndianTracks,
@@ -217,6 +247,7 @@ export default function App() {
     );
   }, [
     trendingTracks,
+    kPopTracks,
     bollywoodTracks,
     hindiTracks,
     southIndianTracks,
@@ -249,65 +280,142 @@ export default function App() {
   });
 
   // Sonexa voice response
+  const speakVoiceResponseRef = useRef<
+    (message: string) => Promise<void>
+  >(async () => { });
 
   const speakVoiceResponse = (message: string) => {
-    if (!('speechSynthesis' in window)) return;
-
-    window.speechSynthesis.cancel();
-
-    const utterance = new SpeechSynthesisUtterance(message);
-    utterance.lang = 'en-US';
-    utterance.rate = 0.95;
-
-    const voices = window.speechSynthesis.getVoices();
-
-    const femaleVoice = voices.find((voice) =>
-      /female|zira|samantha|susan|karen|aria/i.test(voice.name)
-    );
-
-    if (femaleVoice) {
-      utterance.voice = femaleVoice;
-    }
-
-    window.speechSynthesis.speak(utterance);
+    void speakVoiceResponseRef.current(message);
   };
 
-  const handleVoiceCommand = (command: string) => {
+  const handleVoiceCommand = async (command: string) => {
     try {
-      const query = command
+      const cleanedCommand = command
         .trim()
         .replace(/^hello[\s,.!?]+sonexa[\s,.!?]*/i, '')
         .replace(/^hello[\s,.!?]*/i, '')
-        .replace(
-          /^(please\s+)?(can you\s+)?(play|search for|search|find)\s+/i,
-          ''
-        )
-        .replace(/\s+(music|songs?)$/i, '')
         .trim();
+
+      if (!cleanedCommand) {
+        speakVoiceResponse('What music would you like to play, Master?');
+        return;
+      }
+
+      const normalizedCommand = cleanedCommand
+        .toLowerCase()
+        .replace(/[.!?,]+$/g, '')
+        .trim();
+
+      // Play / Resume
+      if (/^(please\s+)?(play|resume|continue)(\s+music)?$/.test(normalizedCommand)) {
+        if (!selectedTrack) {
+          speakVoiceResponse('Please select a song first, Master.');
+          return;
+        }
+
+        setPlaybackAction((previous) => ({
+          id: (previous?.id ?? 0) + 1,
+          action: 'play',
+        }));
+
+        speakVoiceResponse('Playing music, Master.');
+        return;
+      }
+
+      // Pause
+      if (/^(please\s+)?pause(\s+music)?$/.test(normalizedCommand)) {
+        if (selectedTrack) {
+          setPlaybackAction((previous) => ({
+            id: (previous?.id ?? 0) + 1,
+            action: 'pause',
+          }));
+        }
+        speakVoiceResponse('Music paused, Master.');
+        return;
+      }
+
+      // Next song
+      if (/^(please\s+)?(next|next song|skip|skip song)$/.test(normalizedCommand)) {
+        handleNextTrack(false);
+        speakVoiceResponse('Playing the next song, Master.');
+        return;
+      }
+
+      // Previous song
+      if (/^(please\s+)?(previous|previous song|last song|go back)$/.test(normalizedCommand)) {
+        handlePreviousTrack();
+        speakVoiceResponse('Playing the previous song, Master.');
+        return;
+      }
+
+      // Stop music
+      if (/^(please\s+)?(stop|stop music|stop playing)$/.test(normalizedCommand)) {
+        if (selectedTrack) {
+          setPlaybackAction((previous) => ({
+            id: (previous?.id ?? 0) + 1,
+            action: 'stop',
+          }));
+        }
+
+        speakVoiceResponse('Music stopped, Master.');
+        return;
+      }
+
+      // Existing artist search
+      const artistMatch = cleanedCommand.match(
+        /^(?:please\s+)?(?:play\s+)?(?:all\s+)?(?:songs?|music)\s+by\s+(.+)$/i
+      );
+
+      const query = artistMatch
+        ? artistMatch[1].trim()
+        : cleanedCommand
+          .replace(/^(please\s+)?(can you\s+)?(play|search for|search|find)\s+/i, '')
+          .replace(/\s+(music|songs?)$/i, '')
+          .trim();
+
       if (!query) {
         speakVoiceResponse('What music would you like to search, Master?');
         return;
       }
 
-      console.log('Sonexa voice command:', command);
-      console.log('JioSaavn search query:', query);
+      setVoiceSearchQuery(query);
 
-      const jioSaavnSearchUrl =
-        `https://www.jiosaavn.com/search/song/${encodeURIComponent(query)}`;
+      let results;
 
-      window.open(
-        jioSaavnSearchUrl,
-        '_blank',
-        'noopener,noreferrer'
+      if (artistMatch) {
+        const artists = await searchJioSaavnArtists(query, 5);
+
+        if (artists.length === 0) {
+          speakVoiceResponse(`I couldn't find ${query}, Master.`);
+          return;
+        }
+
+        const artistSongs = await getJioSaavnArtistSongs(
+          artists[0].id,
+          30,
+          0
+        );
+
+        results = artistSongs.songs;
+      } else {
+        results = await searchJioSaavnSongs(query, 30, 0);
+      }
+
+      if (!results.length) {
+        speakVoiceResponse(`Sorry, Master. No songs found for ${query}.`);
+        return;
+      }
+
+      playTrack(results[0], results);
+
+      speakVoiceResponse(
+        `Playing ${results[0].title || query}, Master.`
       );
-
-      speakVoiceResponse(`Opening ${query} on JioSaavn, Master.`);
     } catch (error) {
-      console.error('JioSaavn voice search error:', error);
-      speakVoiceResponse('Sorry, Master. Unable to open JioSaavn.');
+      console.error('Sonexa voice command error:', error);
+      speakVoiceResponse('Sorry, Master. Unable to process that command right now.');
     }
   };
-
 
   // Initialize Sonexa voice assistant
   const {
@@ -315,16 +423,37 @@ export default function App() {
     isSupported,
     startListening,
     stopListening,
-  } = useVoiceAssistant({
-    onCommand: (command) => {
-      void handleVoiceCommand(command);
-    },
-  });
+    speak,
+  } = useVoiceAssistant({ onCommand: handleVoiceCommand });
+  speakVoiceResponseRef.current = speak;
 
   // Tracks displayed on the left and right of the mobile carousel.
   const playerQueue = playbackQueue?.length
     ? playbackQueue
     : allTracks;
+  const handleNativeTrackChanged = (mediaId: string) => {
+    const changedTrack = playerQueue.find(
+      (item) => item.id === mediaId
+    );
+
+    if (!changedTrack || changedTrack.id === selectedTrack?.id) {
+      return;
+    }
+
+    setSelectedTrack(changedTrack);
+
+    setPlayHistory((previous) => {
+      const updatedHistory = previous.slice(0, historyIndex + 1);
+
+      if (updatedHistory[updatedHistory.length - 1] === mediaId) {
+        return previous;
+      }
+
+      return [...updatedHistory, mediaId];
+    });
+
+    setHistoryIndex((previous) => previous + 1);
+  };
 
   const currentQueueIndex = playerQueue.findIndex(
     (item) => item.id === selectedTrack?.id
@@ -355,6 +484,109 @@ export default function App() {
   useEffect(() => {
     void fetchSupabaseSongs();
   }, [fetchSupabaseSongs]);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+
+    let isActive = true;
+    let backButtonListener:
+      | { remove: () => Promise<void> }
+      | undefined;
+
+    const registerBackButtonListener = async () => {
+      const listener = await CapacitorApp.addListener(
+        'backButton',
+        () => {
+          // 1. Close the mobile menu first.
+          if (isMobileMenuOpen) {
+            androidBackPressTimeRef.current = 0;
+            setIsMobileMenuOpen(false);
+            return;
+          }
+
+          // 2. Close the full-screen player.
+          if (isMobilePlayerOpen) {
+            androidBackPressTimeRef.current = 0;
+            setIsMobilePlayerOpen(false);
+            return;
+          }
+
+          // 3. Return from Artist Details to Artists list.
+          if (
+            showArtists &&
+            androidArtistBackHandlerRef.current?.()
+          ) {
+            androidBackPressTimeRef.current = 0;
+            return;
+          }
+
+          // 4. Return from an open playlist to the playlist list.
+          if (
+            showPlaylists &&
+            androidPlaylistBackHandlerRef.current?.()
+          ) {
+            androidBackPressTimeRef.current = 0;
+            return;
+          }
+
+          // 5. Return from other sections to Home.
+          const isOnSubPage =
+            showLibrary ||
+            showPlaylists ||
+            showLikedSongs ||
+            showArtists ||
+            showAdminPanel ||
+            focusSearch;
+
+          if (isOnSubPage) {
+            androidBackPressTimeRef.current = 0;
+            handleBackHome();
+            return;
+          }
+
+          // 6. On Home, require two Back presses to exit.
+          const now = Date.now();
+
+          if (now - androidBackPressTimeRef.current < 2000) {
+            void CapacitorApp.exitApp();
+            return;
+          }
+
+          androidBackPressTimeRef.current = now;
+          setShowAndroidExitHint(true);
+        }
+      );
+
+      if (!isActive) {
+        void listener.remove();
+        return;
+      }
+
+      backButtonListener = listener;
+    };
+
+    void registerBackButtonListener();
+
+    return () => {
+      isActive = false;
+
+      if (backButtonListener) {
+        void backButtonListener.remove();
+      }
+    };
+  }, [
+    isMobileMenuOpen,
+    setIsMobileMenuOpen,
+    isMobilePlayerOpen,
+    setIsMobilePlayerOpen,
+    showArtists,
+    showLibrary,
+    showPlaylists,
+    showLikedSongs,
+    showAdminPanel,
+    focusSearch,
+    handleBackHome,
+  ]);
 
   // Keep only the first 10 songs in the featured section.
   const audiusCards: MusicCardData[] = trendingTracks
@@ -482,6 +714,9 @@ export default function App() {
               activeTrackId={selectedTrack?.id ?? null}
               isPlaying={isPlaying}
               onBackHome={handleBackHome}
+              onRegisterAndroidBackHandler={(handler) => {
+                androidArtistBackHandlerRef.current = handler;
+              }}
             />
           ) : showPlaylists ? (
             /* Playlist Section */
@@ -490,6 +725,9 @@ export default function App() {
               activeTrackId={selectedTrack?.id ?? null}
               isPlaying={isPlaying}
               onBackHome={handleBackHome}
+              onRegisterAndroidBackHandler={(handler) => {
+                androidPlaylistBackHandlerRef.current = handler;
+              }}
             />
           ) : showLikedSongs ? (
             <LikedSongs
@@ -551,6 +789,7 @@ export default function App() {
               onSelectCard={handleSelectCard}
               onPlayTrack={playTrack}
               focusSearch={focusSearch}
+              voiceSearchQuery={voiceSearchQuery}
               onSearchFocused={() => setFocusSearch(false)}
               onOpenLikedSongs={handleLikedSongsClick}
               isVoiceListening={isListening}
@@ -580,7 +819,9 @@ export default function App() {
         <div className="relative z-50 shrink-0 px-2 pb-2 pt-2">
           <MusicPlayer
             track={selectedTrack}
+            playbackQueue={playbackQueue?.length ? playbackQueue : allTracks}
             playbackCommand={playbackCommand}
+            playbackAction={playbackAction}
             previousTrack={previousCarouselTrack}
             nextTrack={nextCarouselTrack}
             isMobilePlayerOpen={isMobilePlayerOpen}
@@ -598,6 +839,7 @@ export default function App() {
               setIsRepeat((previous) => !previous)
             }
             onTrackEnded={handleTrackEnded}
+            onNativeTrackChanged={handleNativeTrackChanged}
             onPlaybackStateChange={setIsPlaying}
             isLiked={selectedTrack ? isLiked(selectedTrack.id) : false}
             onToggleLike={() => {
@@ -608,6 +850,35 @@ export default function App() {
           />
         </div>
       </div>
+
+      {/* Android double-back exit hint */}
+      <AnimatePresence>
+        {showAndroidExitHint && Capacitor.isNativePlatform() && (
+          <motion.div
+            initial={{ opacity: 0, y: 30, x: '-50%' }}
+            animate={{ opacity: 1, y: 0, x: '-50%' }}
+            exit={{ opacity: 0, y: 20, x: '-50%' }}
+            transition={{ duration: 0.25, ease: 'easeOut' }}
+            className="fixed bottom-24 left-1/2 z-[9999] flex w-max max-w-[90vw] items-center gap-3 rounded-2xl border border-purple-300/20 bg-gradient-to-r from-[#21133b] via-[#302052] to-[#21133b] px-4 py-3 shadow-[0_8px_35px_rgba(139,92,246,0.3)] backdrop-blur-xl"
+          >
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-500/25 text-purple-300">
+              <LogOut size={20} strokeWidth={2.2} />
+            </div>
+
+            <div className="min-w-0">
+              <p className="whitespace-nowrap text-[12px] font-bold text-white">
+                Press back again to exit
+              </p>
+
+              <p className="mt-0.5 text-[8px] text-purple-200/75">
+                Sonexa Music · Tap back once more
+              </p>
+            </div>
+
+            <div className="ml-1 h-2 w-2 shrink-0 rounded-full bg-purple-400 shadow-[0_0_10px_rgba(192,132,252,0.8)]" />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

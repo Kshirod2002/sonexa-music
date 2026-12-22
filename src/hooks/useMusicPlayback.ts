@@ -124,13 +124,13 @@ export function useMusicPlayback({
   };
 
   const handleTrackEnded = () => {
-    if (isRepeat && selectedTrack) {
-      setSelectedTrack({ ...selectedTrack });
-      return;
-    }
+  if (isRepeat && selectedTrack) {
+    setPlaybackCommand((previous) => previous + 1);
+    return;
+  }
 
-    handleNextTrack(true);
-  };
+  handleNextTrack(true);
+};
 
   const handlePreviousTrack = () => {
     const queue = playbackQueue?.length ? playbackQueue : allTracks;

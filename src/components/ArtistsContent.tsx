@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   SquareArrowLeft,
@@ -30,6 +30,9 @@ type ArtistsContentProps = {
   activeTrackId: string | null;
   isPlaying: boolean;
   onBackHome: () => void;
+  onRegisterAndroidBackHandler?: (
+    handler: (() => boolean) | null
+  ) => void;
 };
 
 type ExtendedTrack = AudiusTrack & {
@@ -391,6 +394,7 @@ export default function ArtistsContent({
   activeTrackId,
   isPlaying,
   onBackHome,
+  onRegisterAndroidBackHandler,
 }: ArtistsContentProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -809,7 +813,7 @@ export default function ArtistsContent({
     setSelectedArtist(artist);
   };
 
-  const handleBack = () => {
+  const handleBack = useCallback(() => {
     selectedArtistIdRef.current = null;
     setSelectedArtist(null);
     setArtistTracks([]);
@@ -817,7 +821,26 @@ export default function ArtistsContent({
     setArtistHasMore(false);
     setLoadMoreArtistError('');
     setTracksError('');
-  };
+  }, []);
+
+  useEffect(() => {
+    const androidBackHandler = () => {
+      if (!selectedArtist) return false;
+
+      handleBack();
+      return true;
+    };
+
+    onRegisterAndroidBackHandler?.(androidBackHandler);
+
+    return () => {
+      onRegisterAndroidBackHandler?.(null);
+    };
+  }, [
+    selectedArtist,
+    handleBack,
+    onRegisterAndroidBackHandler,
+  ]);
 
   const artistArtwork = artistTracks
     .map((track) => getArtworkUrl(track.artwork))

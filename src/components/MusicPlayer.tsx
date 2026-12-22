@@ -1,23 +1,6 @@
+import { Maximize2, Volume2, Play, Pause, Shuffle, SkipBack, SkipForward, Repeat, Heart, } from 'lucide-react';
 
-import {
-  Maximize2,
-  Volume2,
-  Play,
-  Pause,
-  Shuffle,
-  SkipBack,
-  SkipForward,
-  Repeat,
-  Heart,
-} from 'lucide-react';
-
-import {
-  useEffect,
-  useRef,
-  useState,
-  type ChangeEvent,
-} from 'react';
-
+import { useEffect, useRef, useState, type ChangeEvent, } from 'react';
 import type { AudiusTrack } from '../services/audius';
 import { createPortal } from 'react-dom';
 
@@ -25,7 +8,7 @@ import {
   getArtworkUrl,
   getTrackStreamUrl,
 } from '../services/audius';
-
+import SonexaPlayer, { isNativeAndroid } from '../plugins/sonexaPlayer';
 // Supabase uploaded song type
 export type UploadedSong = {
   id: string;
@@ -44,13 +27,19 @@ export type PlayerTrack = AudiusTrack | UploadedSong;
 
 type MusicPlayerProps = {
   track: PlayerTrack | null;
+  playbackQueue: PlayerTrack[];
   playbackCommand: number;
+  playbackAction: {
+  id: number;
+  action: 'play' | 'pause' | 'stop';
+} | null;
   previousTrack: PlayerTrack | null;
   nextTrack: PlayerTrack | null;
   isShuffle: boolean;
   onToggleShuffle: () => void;
   onNext: () => void;
   onPrevious: () => void;
+  onNativeTrackChanged: (mediaId: string) => void;
   isRepeat: boolean;
   onToggleRepeat: () => void;
   onTrackEnded: () => void;
@@ -75,13 +64,16 @@ function formatTime(seconds: number): string {
 
 export default function MusicPlayer({
   track,
+  playbackQueue,
   playbackCommand,
+  playbackAction,
   previousTrack,
   nextTrack,
   isShuffle,
   onToggleShuffle,
   onNext,
   onPrevious,
+  onNativeTrackChanged,
   isRepeat,
   onToggleRepeat,
   onTrackEnded,
@@ -97,6 +89,28 @@ export default function MusicPlayer({
 
   // Mobile album carousel swipe handling
   const touchStartX = useRef<number | null>(null);
+  // Tracks the last queue synchronized with native Android.
+  const onNextRef = useRef(onNext);
+  const onPreviousRef = useRef(onPrevious);
+  const onTrackEndedRef = useRef(onTrackEnded);
+  const onNativeTrackChangedRef = useRef(onNativeTrackChanged);
+  const skipTrackLoadForIdRef = useRef<string | null>(null);
+  const currentTrackIdRef = useRef<string | null>(track?.id ?? null);
+
+  // Keep the currently selected track ID up to date.
+  currentTrackIdRef.current = track?.id ?? null;
+
+  useEffect(() => {
+    onNextRef.current = onNext;
+    onPreviousRef.current = onPrevious;
+    onTrackEndedRef.current = onTrackEnded;
+    onNativeTrackChangedRef.current = onNativeTrackChanged;
+  }, [
+    onNext,
+    onPrevious,
+    onTrackEnded,
+    onNativeTrackChanged,
+  ]);
 
   const handleCarouselTouchStart = (
     event: React.TouchEvent<HTMLDivElement>
@@ -127,16 +141,158 @@ export default function MusicPlayer({
   const [volume, setVolume] = useState(65);
   const [audioError, setAudioError] = useState('');
 
+
+  // Listen for native Android notification and Bluetooth controls.
+  useEffect(() => {
+    if (!isNativeAndroid()) return;
+
+    let active = true;
+
+    const listenerHandles: Array<{
+      remove: () => Promise<void>;
+    }> = [];
+
+    const registerListeners = async () => {
+      try {
+        const nextHandle = await SonexaPlayer.addListener(
+          'remoteNext',
+          () => {
+            if (active) {
+              onNextRef.current();
+            }
+          }
+        );
+
+        if (!active) {
+          await nextHandle.remove();
+          return;
+        }
+
+        listenerHandles.push(nextHandle);
+
+        const previousHandle = await SonexaPlayer.addListener(
+          'remotePrevious',
+          () => {
+            if (active) {
+              onPreviousRef.current();
+            }
+          }
+        );
+
+        if (!active) {
+          await previousHandle.remove();
+          return;
+        }
+
+        listenerHandles.push(previousHandle);
+        const trackEndedHandle = await SonexaPlayer.addListener(
+          'trackEnded',
+          () => {
+            if (active) {
+              onTrackEndedRef.current();
+            }
+          }
+        );
+
+        if (!active) {
+          await trackEndedHandle.remove();
+          return;
+        }
+
+        listenerHandles.push(trackEndedHandle);
+
+        // Listen for track changes made directly by native ExoPlayer.
+        const trackChangedHandle = await SonexaPlayer.addListener(
+          'trackChanged',
+          (event) => {
+            if (active && event.mediaId) {
+              // Skip queue loading only when Android has changed
+              skipTrackLoadForIdRef.current =
+                event.mediaId !== currentTrackIdRef.current
+                  ? event.mediaId
+                  : null;
+
+              onNativeTrackChangedRef.current(event.mediaId);
+            }
+          }
+        );
+        if (!active) {
+          await trackChangedHandle.remove();
+          return;
+        }
+
+        listenerHandles.push(trackChangedHandle);
+
+        console.log('[Sonexa Native] Media controls listeners registered');
+      } catch (error) {
+        console.error(
+          '[Sonexa Native] Media controls listener failed:',
+          error
+        );
+      }
+    };
+
+    void registerListeners();
+
+    return () => {
+      active = false;
+
+      listenerHandles.forEach((handle) => {
+        void handle.remove();
+      });
+    };
+  }, []);
+
+  // Check native Android MediaSession connection
+  useEffect(() => {
+    if (!isNativeAndroid()) return;
+
+    let active = true;
+
+    SonexaPlayer.getConnectionStatus()
+      .then(({ connected }) => {
+        if (active) {
+          console.log('[Sonexa Native] MediaSession connected:', connected);
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          console.error('[Sonexa Native] Connection check failed:', error);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // Load the selected track
   useEffect(() => {
+    const nativeAndroid = isNativeAndroid();
     const audio = audioRef.current;
+    let cancelled = false;
 
-    if (!audio) return;
+    if (!nativeAndroid && !audio) return;
+
+    // Skip only the queue reload for the exact track selected by native ExoPlayer.
+    if (
+      nativeAndroid &&
+      skipTrackLoadForIdRef.current === track?.id
+    ) {
+      skipTrackLoadForIdRef.current = null;
+      return;
+    }
 
     if (!track) {
-      audio.pause();
-      audio.removeAttribute('src');
-      audio.load();
+      if (nativeAndroid) {
+        SonexaPlayer.pause().catch((error) => {
+          console.error('[Sonexa Native] Pause failed:', error);
+        });
+      } else if (audio) {
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
+      }
 
       setIsPlaying(false);
       setCurrentTime(0);
@@ -152,42 +308,222 @@ export default function MusicPlayer({
         ? track.audio_url
         : getTrackStreamUrl(track.id);
 
-    audio.pause();
-    audio.src = audioSource;
-    audio.load();
-
     setIsPlaying(false);
     setCurrentTime(0);
     setDuration(track.duration || 0);
     setAudioError('');
 
-    audio.play()
-      .then(() => {
-        setIsPlaying(true);
-      })
-      .catch((error) => {
-        console.warn('Audio autoplay failed:', error);
-        setIsPlaying(false);
-        setAudioError('Press play to start this track.');
-      });
+    if (nativeAndroid) {
+      const isUploaded =
+        'audio_url' in track && Boolean(track.audio_url);
+
+      const nativeTrack = {
+        id: track.id,
+        url: audioSource,
+        title: track.title || 'Unknown Track',
+        artist:
+          'audio_url' in track
+            ? track.artist || 'Unknown Artist'
+            : track.user?.name || track.user?.handle || 'Unknown Artist',
+        artwork: isUploaded
+          ? track.artwork_url || getArtworkUrl(track.artwork)
+          : getArtworkUrl(track.artwork),
+      };
+
+      const loadNativeTrack = async () => {
+        try {
+          const nativeQueue = playbackQueue.map((queueTrack) => {
+            const queueIsUploaded =
+              'audio_url' in queueTrack && Boolean(queueTrack.audio_url);
+
+            const queueAudioSource =
+              queueIsUploaded && 'audio_url' in queueTrack
+                ? queueTrack.audio_url
+                : getTrackStreamUrl(queueTrack.id);
+
+            return {
+              id: queueTrack.id,
+              url: queueAudioSource,
+              title: queueTrack.title || 'Unknown Track',
+              artist:
+                'audio_url' in queueTrack
+                  ? queueTrack.artist || 'Unknown Artist'
+                  : queueTrack.user?.name ||
+                  queueTrack.user?.handle ||
+                  'Unknown Artist',
+              artwork:
+                'audio_url' in queueTrack
+                  ? queueTrack.artwork_url || getArtworkUrl(queueTrack.artwork)
+                  : getArtworkUrl(queueTrack.artwork),
+            };
+          });
+
+          let startIndex = nativeQueue.findIndex(
+            (item) => item.id === track.id
+          );
+
+          if (startIndex === -1) {
+            nativeQueue.unshift(nativeTrack);
+            startIndex = 0;
+          }
+          console.log('[Sonexa Native] Queue diagnostic:', {
+            totalTracks: nativeQueue.length,
+            startIndex,
+            currentTrack: nativeQueue[startIndex]?.title,
+            firstTrack: nativeQueue[0]?.title,
+            lastTrack: nativeQueue[nativeQueue.length - 1]?.title,
+          });
+          await SonexaPlayer.setQueue({
+            tracks: nativeQueue,
+            startIndex,
+          });
+
+          await SonexaPlayer.setShuffleMode({
+            enabled: isShuffle,
+          });
+
+          await SonexaPlayer.setRepeatMode({
+            enabled: isRepeat,
+          });
+
+          if (cancelled) return;
+
+          await SonexaPlayer.play();
+
+          if (cancelled) return;
+
+          setIsPlaying(true);
+          setAudioError('');
+          onPlaybackStateChange(true);
+
+          console.log('[Sonexa Native] Queue playing:', track.title);
+        } catch (error) {
+          if (cancelled) return;
+
+          console.error('[Sonexa Native] Track playback failed:', error);
+          setIsPlaying(false);
+          setAudioError('Unable to play this track. Try another song.');
+          onPlaybackStateChange(false);
+        }
+      };
+
+      void loadNativeTrack();
+    } else if (audio) {
+      audio.pause();
+      audio.src = audioSource;
+      audio.load();
+
+      audio.play()
+        .then(() => {
+          if (cancelled) return;
+          setIsPlaying(true);
+        })
+        .catch((error) => {
+          if (cancelled) return;
+
+          console.warn('Audio autoplay failed:', error);
+          setIsPlaying(false);
+          setAudioError('Press play to start this track.');
+        });
+    }
 
     return () => {
-      audio.pause();
-    };
-  }, [track?.id]);
+      cancelled = true;
 
-  // Volume control
+      if (!nativeAndroid && audio) {
+        audio.pause();
+      }
+    };
+  }, [track?.id, playbackQueue]);
+
   useEffect(() => {
+    if (isNativeAndroid()) {
+      SonexaPlayer.setVolume({ volume: volume / 100 })
+        .catch((error) =>
+          console.error('[Sonexa Native] Volume failed:', error)
+        );
+      return;
+    }
+
     if (audioRef.current) {
       audioRef.current.volume = volume / 100;
     }
   }, [volume]);
 
+  // Sync native Android playback state with React
+  useEffect(() => {
+    if (!isNativeAndroid() || !track) return;
+
+    let active = true;
+    let timer: number | undefined;
+
+    const syncPlayerState = async () => {
+      try {
+        const state = await SonexaPlayer.getPlayerState();
+
+        if (!active) return;
+
+        if (state.isReady) {
+          setCurrentTime(Math.max(0, state.currentTime / 1000));
+
+          if (Number.isFinite(state.duration) && state.duration > 0) {
+            setDuration(state.duration / 1000);
+          }
+        }
+
+        setIsPlaying(state.isPlaying);
+        onPlaybackStateChange(state.isPlaying);
+
+        timer = window.setTimeout(
+          syncPlayerState,
+          state.isPlaying ? 500 : 1500
+        );
+      } catch (error) {
+        console.error('[Sonexa Native] State sync failed:', error);
+
+        if (active) {
+          timer = window.setTimeout(syncPlayerState, 2000);
+        }
+      }
+    };
+
+    syncPlayerState();
+
+    return () => {
+      active = false;
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+      }
+    };
+  }, [track?.id]);
   // Play and pause
   const togglePlayback = async () => {
-    const audio = audioRef.current;
+    if (!track) return;
 
-    if (!audio || !track) return;
+    if (isNativeAndroid()) {
+      try {
+        const state = await SonexaPlayer.getPlayerState();
+
+        if (state.isPlaying) {
+          await SonexaPlayer.pause();
+          setIsPlaying(false);
+          onPlaybackStateChange(false);
+        } else {
+          await SonexaPlayer.play();
+          setIsPlaying(true);
+          setAudioError('');
+          onPlaybackStateChange(true);
+        }
+      } catch (error) {
+        console.error('[Sonexa Native] Playback control failed:', error);
+        setAudioError('Unable to control native playback.');
+      }
+
+      return;
+    }
+
+    const audio = audioRef.current;
+    if (!audio) return;
 
     if (audio.paused) {
       try {
@@ -204,8 +540,8 @@ export default function MusicPlayer({
       setIsPlaying(false);
     }
   };
-
   const lastPlaybackCommand = useRef(0);
+  const lastPlaybackActionId = useRef(0);
 
   useEffect(() => {
     if (
@@ -217,29 +553,122 @@ export default function MusicPlayer({
 
     lastPlaybackCommand.current = playbackCommand;
 
-    const audio = audioRef.current;
-    if (!audio || !track) return;
+    if (!track) return;
 
-    if (audio.paused) {
-      audio.play()
-        .then(() => {
+    const handlePlaybackCommand = async () => {
+      if (isNativeAndroid()) {
+        try {
+          const state = await SonexaPlayer.getPlayerState();
+
+          if (state.isPlaying) {
+            await SonexaPlayer.pause();
+            setIsPlaying(false);
+            onPlaybackStateChange(false);
+          } else {
+            await SonexaPlayer.play();
+            setIsPlaying(true);
+            setAudioError('');
+            onPlaybackStateChange(true);
+          }
+        } catch (error) {
+          console.error('[Sonexa Native] Playback command failed:', error);
+        }
+
+        return;
+      }
+
+      const audio = audioRef.current;
+      if (!audio) return;
+
+      if (audio.paused) {
+        try {
+          await audio.play();
           setIsPlaying(true);
           setAudioError('');
-        })
-        .catch((error) => {
+        } catch (error) {
           console.error('Playback failed:', error);
           setIsPlaying(false);
           setAudioError('Unable to play this track. Try another song.');
-        });
-    } else {
-      audio.pause();
-      setIsPlaying(false);
-    }
+        }
+      } else {
+        audio.pause();
+        setIsPlaying(false);
+      }
+    };
+
+    handlePlaybackCommand();
   }, [playbackCommand]);
 
-  // Seek music
+useEffect(() => {
+  if (!playbackAction || !track) return;
+
+  if (playbackAction.id === lastPlaybackActionId.current) {
+    return;
+  }
+
+  lastPlaybackActionId.current = playbackAction.id;
+
+  const action = playbackAction.action;
+
+  const executePlaybackAction = async () => {
+    try {
+      if (isNativeAndroid()) {
+        if (action === 'play') {
+          await SonexaPlayer.play();
+          setIsPlaying(true);
+          setAudioError('');
+          onPlaybackStateChange(true);
+        } else if (action === 'pause') {
+          await SonexaPlayer.pause();
+          setIsPlaying(false);
+          onPlaybackStateChange(false);
+        } else if (action === 'stop') {
+          await SonexaPlayer.pause();
+          await SonexaPlayer.seek({ positionMs: 0 });
+          setIsPlaying(false);
+          onPlaybackStateChange(false);
+        }
+
+        return;
+      }
+
+      const audio = audioRef.current;
+      if (!audio) return;
+
+      if (action === 'play') {
+        await audio.play();
+        setIsPlaying(true);
+        setAudioError('');
+        onPlaybackStateChange(true);
+      } else if (action === 'pause') {
+        audio.pause();
+        setIsPlaying(false);
+        onPlaybackStateChange(false);
+      } else if (action === 'stop') {
+        audio.pause();
+        audio.currentTime = 0;
+        setIsPlaying(false);
+        onPlaybackStateChange(false);
+      }
+    } catch (error) {
+      console.error('[Sonexa] Explicit playback action failed:', error);
+    }
+  };
+
+  void executePlaybackAction();
+}, [playbackAction, track?.id, onPlaybackStateChange]);
+
   const handleSeek = (event: ChangeEvent<HTMLInputElement>) => {
     const value = Number(event.target.value);
+
+    if (isNativeAndroid()) {
+      SonexaPlayer.seek({ positionMs: Math.round(value * 1000) })
+        .then(() => setCurrentTime(value))
+        .catch((error) =>
+          console.error('[Sonexa Native] Seek failed:', error)
+        );
+      return;
+    }
 
     if (audioRef.current) {
       audioRef.current.currentTime = value;
@@ -282,10 +711,10 @@ export default function MusicPlayer({
 
   // Artist name for both sources
   const artistName = !track
-  ? 'Select a song to start listening'
-  : 'audio_url' in track
-    ? track.artist || 'Unknown Artist'
-    : track.user?.name || track.user?.handle || 'Unknown Artist';
+    ? 'Select a song to start listening'
+    : 'audio_url' in track
+      ? track.artist || 'Unknown Artist'
+      : track.user?.name || track.user?.handle || 'Unknown Artist';
 
   const controlClass =
     'flex cursor-pointer h-8 w-8 shrink-0 items-center justify-center rounded-full text-gray-300 transition hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-30';
@@ -490,7 +919,21 @@ export default function MusicPlayer({
             aria-label="Shuffle"
             aria-pressed={isShuffle}
             disabled={!track}
-            onClick={onToggleShuffle}
+            onClick={async () => {
+              const nextShuffle = !isShuffle;
+
+              onToggleShuffle();
+
+              if (isNativeAndroid()) {
+                try {
+                  await SonexaPlayer.setShuffleMode({
+                    enabled: nextShuffle,
+                  });
+                } catch (error) {
+                  console.error('[Sonexa Native] Shuffle update failed:', error);
+                }
+              }
+            }}
           >
             <Shuffle size={17} />
           </button>
@@ -535,7 +978,21 @@ export default function MusicPlayer({
             aria-label="Toggle repeat"
             aria-pressed={isRepeat}
             disabled={!track}
-            onClick={onToggleRepeat}
+            onClick={async () => {
+              const nextRepeat = !isRepeat;
+
+              onToggleRepeat();
+
+              if (isNativeAndroid()) {
+                try {
+                  await SonexaPlayer.setRepeatMode({
+                    enabled: nextRepeat,
+                  });
+                } catch (error) {
+                  console.error('[Sonexa Native] Repeat update failed:', error);
+                }
+              }
+            }}
           >
             <Repeat size={17} />
           </button>
@@ -832,7 +1289,21 @@ export default function MusicPlayer({
                 {/* Shuffle */}
                 <button
                   type="button"
-                  onClick={onToggleShuffle}
+                  onClick={async () => {
+                    const nextShuffle = !isShuffle;
+
+                    onToggleShuffle();
+
+                    if (isNativeAndroid()) {
+                      try {
+                        await SonexaPlayer.setShuffleMode({
+                          enabled: nextShuffle,
+                        });
+                      } catch (error) {
+                        console.error('[Sonexa Native] Shuffle update failed:', error);
+                      }
+                    }
+                  }}
                   disabled={!track}
                   className={`transition-all duration-200 disabled:opacity-30 ${isShuffle
                     ? 'text-fuchsia-400 drop-shadow-[0_0_8px_#d946ef]'
@@ -879,7 +1350,21 @@ export default function MusicPlayer({
                 {/* Repeat */}
                 <button
                   type="button"
-                  onClick={onToggleRepeat}
+                  onClick={async () => {
+                    const nextRepeat = !isRepeat;
+
+                    onToggleRepeat();
+
+                    if (isNativeAndroid()) {
+                      try {
+                        await SonexaPlayer.setRepeatMode({
+                          enabled: nextRepeat,
+                        });
+                      } catch (error) {
+                        console.error('[Sonexa Native] Repeat update failed:', error);
+                      }
+                    }
+                  }}
                   disabled={!track}
                   className={`transition-all duration-200 disabled:opacity-30 ${isRepeat
                     ? 'text-fuchsia-400 drop-shadow-[0_0_8px_#d946ef]'

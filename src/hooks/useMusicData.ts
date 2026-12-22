@@ -4,13 +4,11 @@ import {
   getTrendingTracks,
   getBollywoodTracks,
   getSouthIndianTracks,
-  getSambalpuriTracks,
-  getBhajanTracks,
   getTracksByLanguage,
   type AudiusTrack,
   type TrendingLanguage,
   getTracksByKPopLanguage,
-type KPopLanguage,
+  type KPopLanguage,
 } from '../services/audius';
 
 import {
@@ -98,7 +96,6 @@ const [hasMorePunjabi, setHasMorePunjabi] = useState(true);
 
 const RECENT_RELEASES_CACHE_KEY = 'sonexa_recent_releases';
 const RECENT_RELEASES_LAST_FETCH_KEY = 'sonexa_recent_releases_last_fetch';
-const RECENT_RELEASES_CACHE_DURATION = 24 * 60 * 60 * 1000;
 
   // Recent releases
   const [recentReleaseTracks, setRecentReleaseTracks] =
@@ -122,19 +119,19 @@ const RECENT_RELEASES_CACHE_DURATION = 24 * 60 * 60 * 1000;
     kpop: 10,
   });
 
-  const [hasMoreRegional, setHasMoreRegional] = useState<
-    Record<RegionalCategory, boolean>
-   >({
-    bollywood: true,
-    hindi: false,
-    southIndian: true,
-    punjabi: false,
-    ollywood: true,
-    sambalpuri: true,
-    bhojpuri: true,
-    bhajan: true,
-    kpop: true,
-  });
+const [hasMoreRegional, setHasMoreRegional] = useState<
+  Record<RegionalCategory, boolean>
+>({
+  bollywood: true,
+  hindi: false,
+  southIndian: true,
+  punjabi: false,
+  ollywood: false,
+  sambalpuri: false,
+  bhojpuri: false,
+  bhajan: false,
+  kpop: true,
+});
 
   // Initial loading state
   const [isLoading, setIsLoading] = useState(true);
@@ -180,44 +177,28 @@ const RECENT_RELEASES_CACHE_DURATION = 24 * 60 * 60 * 1000;
     let active = true;
 
     const fetchRegionalMusic = async () => {
-      const results = await Promise.allSettled([
-        getBollywoodTracks(10),
-        getSouthIndianTracks(10),
-        getSambalpuriTracks(10),
-      ]);
+const results = await Promise.allSettled([
+  getBollywoodTracks(10),
+  getSouthIndianTracks(10),
+]);
 
-      if (!active) return;
+if (!active) return;
 
-      const setters = [
-        setBollywoodTracks,
-        setSouthIndianTracks,
-        setSambalpuriTracks,
-      ];
+const setters = [
+  setBollywoodTracks,
+  setSouthIndianTracks,
+];
 
-      results.forEach((result, index) => {
-        if (result.status === 'fulfilled') {
-         if (index === 2) {
-  // Keep existing Sambalpuri Audius + JioSaavn merge.
-  setSambalpuriTracks((previous) =>
-    Array.from(
-      new Map(
-        [...previous, ...result.value].map((track) => [
-          track.id,
-          track,
-        ])
-      ).values()
-    )
-  );
-} else {
-  setters[index](result.value);
-}
-        } else {
-          console.error(
-            'Music category fetch failed:',
-            result.reason
-          );
-        }
-      });
+results.forEach((result, index) => {
+  if (result.status === 'fulfilled') {
+    setters[index](result.value);
+  } else {
+    console.error(
+      'Music category fetch failed:',
+      result.reason
+    );
+  }
+});
     };
 
     void fetchRegionalMusic();
@@ -227,101 +208,95 @@ const RECENT_RELEASES_CACHE_DURATION = 24 * 60 * 60 * 1000;
     };
   }, []);
 
-  // Load Odia and Sambalpuri songs from JioSaavn.
-  useEffect(() => {
-    let active = true;
+// Load Odia, Sambalpuri, Bhojpuri and Punjabi songs from JioSaavn.
+useEffect(() => {
+  let active = true;
 
-   const fetchRegionalJioSaavnMusic = async () => {
-  const [odiaResult, sambalpuriResult, bhojpuriResult,punjabiResult,
-] =
-    await Promise.allSettled([
+  // Keep fresh songs first and older songs underneath.
+  const mergeFreshFirst = (
+    freshTracks: JioSaavnTrack[],
+    previousTracks: AudiusTrack[]
+  ): AudiusTrack[] => {
+    const uniqueTracks = new Map<string, AudiusTrack>();
+
+    [...freshTracks, ...previousTracks].forEach((track) => {
+      if (track?.id && !uniqueTracks.has(track.id)) {
+        uniqueTracks.set(track.id, track);
+      }
+    });
+
+    return Array.from(uniqueTracks.values());
+  };
+
+  const fetchRegionalJioSaavnMusic = async () => {
+    const [
+      odiaResult,
+      sambalpuriResult,
+      bhojpuriResult,
+      punjabiResult,
+    ] = await Promise.allSettled([
       searchJioSaavnSongs('Odia songs', 10, 0),
       searchJioSaavnSongs('Sambalpuri songs', 10, 0),
       searchJioSaavnSongs('Bhojpuri songs', 10, 0),
       searchJioSaavnSongs('Punjabi songs', 10, 0),
     ]);
 
-      if (!active) return;
+    if (!active) return;
 
-     if (odiaResult.status === 'fulfilled') {
-  const uniqueTracks = Array.from(
-    new Map(
-      odiaResult.value
-        .filter((track) => track?.id)
-        .map((track) => [track.id, track])
-    ).values()
-  );
-
-  setOllywoodTracks(uniqueTracks);
-  setHasMoreOdia(odiaResult.value.length === 10);
-  setOdiaPage(1);
-} else {
-  console.error('JioSaavn Odia songs error:', odiaResult.reason);
-  setOllywoodTracks([]);
-  setHasMoreOdia(false);
-}
+    if (odiaResult.status === 'fulfilled') {
+      setOllywoodTracks((previous) =>
+        mergeFreshFirst(odiaResult.value, previous)
+      );
+      setHasMoreOdia(odiaResult.value.length === 10);
+      setOdiaPage(1);
+    } else {
+      console.error('JioSaavn Odia songs error:', odiaResult.reason);
+    }
 
     if (sambalpuriResult.status === 'fulfilled') {
-  setHasMoreSambalpuri(sambalpuriResult.value.length === 10);
+      setSambalpuriTracks((previous) =>
+        mergeFreshFirst(sambalpuriResult.value, previous)
+      );
+      setHasMoreSambalpuri(sambalpuriResult.value.length === 10);
+    } else {
+      console.error(
+        'JioSaavn Sambalpuri songs error:',
+        sambalpuriResult.reason
+      );
+    }
 
-  setSambalpuriTracks((previous) => {
-    const combined = [...previous, ...sambalpuriResult.value];
+    if (bhojpuriResult.status === 'fulfilled') {
+      setBhojpuriTracks((previous) =>
+        mergeFreshFirst(bhojpuriResult.value, previous)
+      );
+      setHasMoreBhojpuri(bhojpuriResult.value.length === 10);
+    } else {
+      console.error(
+        'JioSaavn Bhojpuri songs error:',
+        bhojpuriResult.reason
+      );
+    }
 
-    return Array.from(
-      new Map(combined.map((track) => [track.id, track])).values()
-    );
-  });
-      } else {
-        console.error(
-          'JioSaavn Sambalpuri songs error:', sambalpuriResult.reason
-        );
-      }
-      
-if (bhojpuriResult.status === 'fulfilled') {
-  setBhojpuriTracks((previous) =>
-    Array.from(
-      new Map(
-        [...previous, ...bhojpuriResult.value].map((track) => [
-          track.id,
-          track,
-        ])
-      ).values()
-    )
-  );
+    if (punjabiResult.status === 'fulfilled') {
+      setPunjabiTracks((previous) =>
+        mergeFreshFirst(punjabiResult.value, previous)
+      );
+      setHasMorePunjabi(punjabiResult.value.length === 10);
+      setPunjabiPage(1);
+    } else {
+      console.error(
+        'JioSaavn Punjabi songs error:',
+        punjabiResult.reason
+      );
+    }
+  };
 
-  setHasMoreBhojpuri(bhojpuriResult.value.length === 10);
-} else {
-  console.error(
-    'JioSaavn Bhojpuri songs error:',
-    bhojpuriResult.reason
-  );
-}
-if (punjabiResult.status === 'fulfilled') {
-  const uniqueTracks = Array.from(
-    new Map(
-      punjabiResult.value
-        .filter((track) => track?.id)
-        .map((track) => [track.id, track])
-    ).values()
-  );
+  void fetchRegionalJioSaavnMusic();
 
-  setPunjabiTracks(uniqueTracks);
-  setHasMorePunjabi(punjabiResult.value.length === 10);
-  setPunjabiPage(1);
-} else {
-  console.error(
-    'JioSaavn Punjabi songs error:',
-    punjabiResult.reason
-  );
-}
-    };
-
-    void fetchRegionalJioSaavnMusic();
-
-    return () => {
-      active = false;
-    };
-  }, []);
+  return () => {
+    active = false;
+  };
+}, []);
 
   // Load initial Hindi Music from JioSaavn only.
 useEffect(() => {
@@ -333,21 +308,31 @@ useEffect(() => {
 
       if (!active) return;
 
-      const uniqueTracks = Array.from(
-        new Map(
-          tracks
-            .filter((track) => track?.id)
-            .map((track) => [track.id, track])
-        ).values()
-      );
+      setHindiTracks((previousTracks) => {
+        const uniqueTracksMap = new Map<string, AudiusTrack>();
 
-      setHindiTracks(uniqueTracks);
+        // Put newly fetched songs first.
+        tracks.forEach((track) => {
+          if (track?.id && !uniqueTracksMap.has(track.id)) {
+            uniqueTracksMap.set(track.id, track);
+          }
+        });
+
+        // Preserve previously loaded songs underneath.
+        previousTracks.forEach((track) => {
+          if (track?.id && !uniqueTracksMap.has(track.id)) {
+            uniqueTracksMap.set(track.id, track);
+          }
+        });
+
+        return Array.from(uniqueTracksMap.values());
+      });
+
       setHasMoreHindi(tracks.length === 10);
       setHindiPage(1);
     } catch (error) {
       console.error('JioSaavn Hindi music error:', error);
       if (active) {
-        setHindiTracks([]);
         setHasMoreHindi(false);
       }
     }
@@ -360,96 +345,62 @@ useEffect(() => {
   };
 }, []);
 
-// Load initial Bhajan songs: Audius first, JioSaavn only to fill.
+// Load initial Bhajan songs from JioSaavn only.
 useEffect(() => {
   let active = true;
 
+  const devotionalQueries = [
+    'Odia bhajan',
+    'Jagannath bhajan',
+    'Hindi devotional songs',
+    'Shiva bhajan',
+    'Krishna bhajan',
+  ];
+
   const fetchInitialBhajanMusic = async () => {
-    const devotionalQueries = [
-      'Odia bhajan',
-      'Jagannath bhajan',
-      'Hindi devotional songs',
-      'Shiva bhajan',
-      'Krishna bhajan',
-    ];
-
     try {
-      // 1. Fetch Audius first.
-      const audiusTracks = await getBhajanTracks(10, 0);
-
-      if (!active) return;
-
       const selectedIds = new Set<string>();
+      const finalTracks: AudiusTrack[] = [];
+      let jioSaavnHasMore = false;
 
-      const uniqueAudiusTracks = audiusTracks.filter((track) => {
-        if (!track?.id || selectedIds.has(track.id)) {
-          return false;
-        }
+      for (const query of devotionalQueries) {
+        const remaining = 10 - finalTracks.length;
 
-        selectedIds.add(track.id);
-        return true;
-      });
+        if (remaining <= 0) break;
 
-      const finalTracks: AudiusTrack[] = [
-        ...uniqueAudiusTracks.slice(0, 10),
-      ];
+        try {
+          const tracks = await searchJioSaavnSongs(
+            query,
+            remaining,
+            0
+          );
 
-      const audiusHasMore = audiusTracks.length === 10;
-
-      setHasMoreRegional((previous) => ({
-        ...previous,
-        bhajan: audiusHasMore,
-      }));
-
-      // 2. Use JioSaavn only if Audius provides fewer than 10.
-      let jioSaavnHasMore = true;
-
-      if (finalTracks.length < 10) {
-        for (const query of devotionalQueries) {
-          const remaining = 10 - finalTracks.length;
-
-          if (remaining <= 0) break;
-
-          try {
-            const tracks = await searchJioSaavnSongs(
-              query,
-              remaining,
-              0
-            );
-
-            if (tracks.length === remaining) {
-              jioSaavnHasMore = true;
-            }
-
-            for (const track of tracks) {
-              if (!track?.id || selectedIds.has(track.id)) {
-                continue;
-              }
-
-              selectedIds.add(track.id);
-              finalTracks.push(track);
-
-              if (finalTracks.length === 10) break;
-            }
-          } catch (error) {
-            console.error(
-              `JioSaavn Bhajan search failed (${query}):`,
-              error
-            );
+          if (tracks.length === remaining) {
+            jioSaavnHasMore = true;
           }
-        }
 
-        // Page 0 has now been used if JioSaavn was needed.
-        setBhajanPage(1);
-      } else {
-        // JioSaavn has not been used yet.
-        setBhajanPage(0);
+          for (const track of tracks) {
+            if (!track?.id || selectedIds.has(track.id)) {
+              continue;
+            }
+
+            selectedIds.add(track.id);
+            finalTracks.push(track);
+
+            if (finalTracks.length === 10) break;
+          }
+        } catch (error) {
+          console.error(
+            `JioSaavn Bhajan search failed (${query}):`,
+            error
+          );
+        }
       }
 
       if (!active) return;
 
       setBhajanTracks(finalTracks);
-
+      setBhajanPage(1);
       setHasMoreBhajan(
         finalTracks.length < 10 || jioSaavnHasMore
       );
@@ -458,11 +409,7 @@ useEffect(() => {
 
       if (active) {
         setBhajanTracks([]);
-        setHasMoreRegional((previous) => ({
-          ...previous,
-          bhajan: false,
-        }));
-        setHasMoreBhajan(true);
+        setHasMoreBhajan(false);
       }
     }
   };
@@ -475,120 +422,114 @@ useEffect(() => {
 }, []);
 
   // Load recent releases using a 24-hour localStorage cache.
-  useEffect(() => {
-    let active = true;
+useEffect(() => {
+  let active = true;
 
-    const fetchRecentReleases = async () => {
+  const fetchRecentReleases = async () => {
+    let cachedTrackList: JioSaavnTrack[] = [];
+
+    // Read previously saved songs.
+    try {
       const cachedTracks = localStorage.getItem(
         RECENT_RELEASES_CACHE_KEY
       );
 
-      const lastFetch = Number(
-        localStorage.getItem(RECENT_RELEASES_LAST_FETCH_KEY) || 0
-      );
-
-      // Restore cached songs immediately.
       if (cachedTracks) {
-        try {
-          const parsedTracks = JSON.parse(cachedTracks);
+        const parsedTracks = JSON.parse(cachedTracks);
 
-          if (Array.isArray(parsedTracks)) {
-            setRecentReleaseTracks(parsedTracks);
-          }
-        } catch (error) {
-          console.error('Recent releases cache error:', error);
+        if (Array.isArray(parsedTracks)) {
+          cachedTrackList = parsedTracks;
+          setRecentReleaseTracks(parsedTracks);
         }
       }
+    } catch (error) {
+      console.error('Recent releases cache error:', error);
+    }
 
-      // Skip API calls if the cache is still fresh.
-      const cacheIsFresh =
-        lastFetch > 0 &&
-        Date.now() - lastFetch < RECENT_RELEASES_CACHE_DURATION;
+    // Always fetch fresh results when Sonexa opens.
+    setIsLoadingRecentReleases(true);
 
-      if (cacheIsFresh) {
+    try {
+      const recentReleaseQueries = [
+        'latest Bollywood songs',
+        'latest Odia songs',
+        'latest Sambalpuri songs',
+        'latest Punjabi songs',
+        'latest Bhojpuri songs',
+        'latest Tamil songs',
+        'latest Telugu songs',
+        'latest Malayalam songs',
+        'latest Kannada songs',
+        'latest bhajan songs',
+      ];
+
+      const results = await Promise.allSettled(
+        recentReleaseQueries.map((query) =>
+          searchJioSaavnSongs(query, 20, 0)
+        )
+      );
+
+      if (!active) return;
+
+      const successfulResults = results.filter(
+        (result) => result.status === 'fulfilled'
+      );
+
+      // Preserve cached songs if every API request fails.
+      if (successfulResults.length === 0) {
         return;
       }
 
-      setIsLoadingRecentReleases(true);
+      const freshTracks = results.flatMap((result) =>
+        result.status === 'fulfilled' ? result.value : []
+      );
 
-      try {
-        const recentReleaseQueries = [
-          'latest Bollywood songs',
-          'latest Odia songs',
-          'latest Sambalpuri songs',
-          'latest Punjabi songs',
-          'latest Bhojpuri songs',
-          'latest Tamil songs',
-          'latest Telugu songs',
-          'latest Malayalam songs',
-          'latest Kannada songs',
-          'latest bhajan songs',
-        ];
+      // Add fresh songs first and avoid duplicate IDs.
+      const uniqueTracksMap = new Map<string, JioSaavnTrack>();
 
-        const results = await Promise.allSettled(
-          recentReleaseQueries.map((query) =>
-            searchJioSaavnSongs(query, 20, 0)
-          )
-        );
-
-        if (!active) return;
-
-        const successfulResults = results.filter(
-          (result) => result.status === 'fulfilled'
-        );
-
-        // Keep existing cached songs if every request fails.
-        if (successfulResults.length === 0) {
-          return;
+      freshTracks.forEach((track) => {
+        if (track?.id && !uniqueTracksMap.has(track.id)) {
+          uniqueTracksMap.set(track.id, track);
         }
+      });
 
-        const newTracks = results.flatMap((result) =>
-          result.status === 'fulfilled' ? result.value : []
-        );
-
-        const uniqueTracks = Array.from(
-          new Map(
-            newTracks
-              .filter((track) => track?.id)
-              .map((track) => [track.id, track])
-          ).values()
-        );
-
-        // Merge fresh results with cached songs.
-        const mergedTracks = Array.from(
-          new Map(
-            [...uniqueTracks, ...(
-              cachedTracks ? JSON.parse(cachedTracks) : []
-            )].map((track) => [track.id, track])
-          ).values()
-        );
-
-        setRecentReleaseTracks(mergedTracks);
-
-        localStorage.setItem(
-          RECENT_RELEASES_CACHE_KEY,
-          JSON.stringify(mergedTracks)
-        );
-
-        localStorage.setItem(
-          RECENT_RELEASES_LAST_FETCH_KEY,
-          String(Date.now())
-        );
-      } catch (error) {
-        console.error('Recent releases fetch error:', error);
-      } finally {
-        if (active) {
-          setIsLoadingRecentReleases(false);
+      // Keep older songs underneath fresh discoveries.
+      cachedTrackList.forEach((track) => {
+        if (track?.id && !uniqueTracksMap.has(track.id)) {
+          uniqueTracksMap.set(track.id, track);
         }
+      });
+
+      const mergedTracks = Array.from(uniqueTracksMap.values());
+
+      setRecentReleaseTracks(mergedTracks);
+
+      // Save the updated songs.
+      localStorage.setItem(
+        RECENT_RELEASES_CACHE_KEY,
+        JSON.stringify(mergedTracks)
+      );
+
+      localStorage.setItem(
+        RECENT_RELEASES_LAST_FETCH_KEY,
+        String(Date.now())
+      );
+
+    } catch (error) {
+      console.error('Recent releases fetch error:', error);
+    } finally {
+      if (active) {
+        setIsLoadingRecentReleases(false);
       }
-    };
+    }
+  };
 
-    void fetchRecentReleases();
+  void fetchRecentReleases();
 
-    return () => {
-      active = false;
-    };
-  }, []);
+  return () => {
+    active = false;
+  };
+}, []);
 
 
   // Load trending songs for the selected language.
@@ -763,196 +704,296 @@ const handleLoadMoreKPop = useCallback(async () => {
       try {
         let newTracks: AudiusTrack[] = [];
 
-// Bhojpuri uses JioSaavn only.
+// Load more Bollywood and South Indian songs from Audius only.
 if (
-  category !== 'hindi' &&
-  category !== 'punjabi' &&
-  category !== 'bhojpuri' &&
-  category !== 'sambalpuri' &&
-  category !== 'ollywood' &&
+  (category === 'bollywood' ||
+    category === 'southIndian') &&
   hasMoreRegional[category]
 ) {
-          let tracks: AudiusTrack[] = [];
+  let tracks: AudiusTrack[] = [];
 
-          switch (category) {
-            case 'bollywood':
-              tracks = await getBollywoodTracks(
-                10,
-                regionalOffsets.bollywood
-              );
-              break;
+  switch (category) {
+    case 'bollywood':
+      tracks = await getBollywoodTracks(
+        10,
+        regionalOffsets.bollywood
+      );
+      break;
 
-            case 'southIndian':
-              tracks = await getSouthIndianTracks(
-                10,
-                regionalOffsets.southIndian
-              );
-              break;        
-
-            case 'bhajan':
-              tracks = await getBhajanTracks(
-                10,
-                regionalOffsets.bhajan
-              );
-              break;
-          }
-
-          newTracks = [...newTracks, ...tracks];
-
-          setRegionalOffsets((previous) => ({
-            ...previous,
-            [category]: previous[category] + 10,
-          }));
-
-          setHasMoreRegional((previous) => ({
-            ...previous,
-            [category]: tracks.length === 10,
-          }));
-        }
-
-        // Fetch the next JioSaavn page for Hindi Music.
-if (category === 'hindi' && hasMoreHindi) {
-  const tracks = await searchJioSaavnSongs(
-    'Hindi songs',
-    10,
-    hindiPage
-  );
-
-  newTracks = [...newTracks, ...tracks];
-
-  setHindiPage((previous) => previous + 1);
-  setHasMoreHindi(tracks.length === 10);
-}
-        // Fetch the next JioSaavn page for Ollywood.
-        if (category === 'ollywood' && hasMoreOdia) {
-          const tracks = await searchJioSaavnSongs(
-            'Odia songs',
-            10,
-            odiaPage
-          );
-
-          newTracks = [...newTracks, ...tracks];
-
-          setOdiaPage((previous) => previous + 1);
-          setHasMoreOdia(tracks.length === 10);
-        }
-
-      // Fetch the next JioSaavn page for Sambalpuri.
-if (category === 'sambalpuri' && hasMoreSambalpuri) {
-  const tracks = await searchJioSaavnSongs(
-    'Sambalpuri songs',
-    10,
-    sambalpuriPage
-  );
-
-  newTracks = [...newTracks, ...tracks];
-
-  setSambalpuriPage((previous) => previous + 1);
-  setHasMoreSambalpuri(tracks.length === 10);
-}
-
-// Fetch the next JioSaavn page for Punjabi Music.
-if (category === 'punjabi' && hasMorePunjabi) {
-  const tracks = await searchJioSaavnSongs(
-    'Punjabi songs',
-    10,
-    punjabiPage
-  );
-
-  newTracks = [...newTracks, ...tracks];
-
-  setPunjabiPage((previous) => previous + 1);
-  setHasMorePunjabi(tracks.length === 10);
-}
-
-      // Fetch the next JioSaavn page for Bhojpuri.
-if (category === 'bhojpuri' && hasMoreBhojpuri) {
-  const tracks = await searchJioSaavnSongs(
-    'Bhojpuri songs',
-    10,
-    bhojpuriPage
-  );
-
-  newTracks = [...newTracks, ...tracks];
-
-  setBhojpuriPage((previous) => previous + 1);
-  setHasMoreBhojpuri(tracks.length === 10);
-}
-
-        // Fetch the next JioSaavn page for Bhajan and devotional songs.
-
-if (category === 'bhajan' && hasMoreBhajan) {
-  const devotionalQueries = [
-    'Odia bhajan',
-    'Jagannath bhajan',
-    'Hindi devotional songs',
-    'Shiva bhajan',
-    'Krishna bhajan',
-  ];
-
-  // IDs already loaded or fetched from Audius.
-  const selectedIds = new Set([
-    ...bhajanTracks.map((track) => track.id),
-  ]);
-
-  const audiusUniqueTracks = newTracks.filter((track) => {
-    if (!track?.id || selectedIds.has(track.id)) {
-      return false;
-    }
-
-    selectedIds.add(track.id);
-    return true;
-  });
-
-  // Audius tracks are added first.
-  newTracks = [...audiusUniqueTracks];
-
-  // Fill only the remaining slots using JioSaavn.
-  let remaining = 10 - newTracks.length;
-  let jioSaavnHasMore = hasMoreBhajan;
-
-  if (remaining > 0) {
-    for (const query of devotionalQueries) {
-      if (remaining === 0) break;
-
-      try {
-       const tracks = await searchJioSaavnSongs(
-  query,
-  10,
-  bhajanPage
-);
-
-if (tracks.length === 10) {
-  jioSaavnHasMore = true;
-}
-
-        for (const track of tracks) {
-          if (!track?.id || selectedIds.has(track.id)) {
-            continue;
-          }
-
-          selectedIds.add(track.id);
-          newTracks.push(track);
-          remaining--;
-
-          if (remaining === 0) break;
-        }
-      } catch (error) {
-        console.error(
-          `JioSaavn Bhajan pagination failed (${query}):`,
-          error
-        );
-      }
-    }
-
-    setBhajanPage((previous) => previous + 1);
+    case 'southIndian':
+      tracks = await getSouthIndianTracks(
+        10,
+        regionalOffsets.southIndian
+      );
+      break;
   }
 
-setHasMoreBhajan(jioSaavnHasMore);
+  newTracks = [...newTracks, ...tracks];
+
+  setRegionalOffsets((previous) => ({
+    ...previous,
+    [category]: previous[category] + 10,
+  }));
+
+  setHasMoreRegional((previous) => ({
+    ...previous,
+    [category]: tracks.length === 10,
+  }));
 }
 
+// Fetch 10 unique Hindi songs, skipping overlapping API results.
+if (category === 'hindi' && hasMoreHindi) {
+  const existingIds = new Set(
+    hindiTracks.map((track) => track.id)
+  );
 
-        // Add new songs without duplicates and count actual additions.
+  let currentPage = hindiPage;
+  let hasMore = true;
+  let attempts = 0;
+
+  while (newTracks.length < 10 && hasMore && attempts < 5) {
+    const tracks = await searchJioSaavnSongs(
+      'Hindi songs',
+      10,
+      currentPage
+    );
+
+    currentPage++;
+    attempts++;
+
+    if (tracks.length < 10) {
+      hasMore = false;
+    }
+
+    for (const track of tracks) {
+      if (!track?.id || existingIds.has(track.id)) {
+        continue;
+      }
+
+      existingIds.add(track.id);
+      newTracks.push(track);
+
+      if (newTracks.length === 10) break;
+    }
+  }
+
+  setHindiPage(currentPage);
+  setHasMoreHindi(hasMore);
+}
+// Fetch 10 unique Ollywood songs, skipping overlapping API results.
+if (category === 'ollywood' && hasMoreOdia) {
+  const existingIds = new Set(
+    ollywoodTracks.map((track) => track.id)
+  );
+
+  let currentPage = odiaPage;
+  let hasMore = true;
+  let attempts = 0;
+
+  while (newTracks.length < 10 && hasMore && attempts < 5) {
+    const tracks = await searchJioSaavnSongs(
+      'Odia songs',
+      10,
+      currentPage
+    );
+
+    currentPage++;
+    attempts++;
+
+    if (tracks.length < 10) {
+      hasMore = false;
+    }
+
+    for (const track of tracks) {
+      if (!track?.id || existingIds.has(track.id)) continue;
+
+      existingIds.add(track.id);
+      newTracks.push(track);
+
+      if (newTracks.length === 10) break;
+    }
+  }
+
+  setOdiaPage(currentPage);
+  setHasMoreOdia(hasMore);
+}
+
+// Fetch 10 unique Sambalpuri songs, skipping overlapping API results.
+if (category === 'sambalpuri' && hasMoreSambalpuri) {
+  const existingIds = new Set(
+    sambalpuriTracks.map((track) => track.id)
+  );
+
+  let currentPage = sambalpuriPage;
+  let hasMore = true;
+  let attempts = 0;
+
+  while (newTracks.length < 10 && hasMore && attempts < 5) {
+    const tracks = await searchJioSaavnSongs(
+      'Sambalpuri songs',
+      10,
+      currentPage
+    );
+
+    currentPage++;
+    attempts++;
+
+    if (tracks.length < 10) {
+      hasMore = false;
+    }
+
+    for (const track of tracks) {
+      if (!track?.id || existingIds.has(track.id)) continue;
+
+      existingIds.add(track.id);
+      newTracks.push(track);
+
+      if (newTracks.length === 10) break;
+    }
+  }
+
+  setSambalpuriPage(currentPage);
+  setHasMoreSambalpuri(hasMore);
+}
+
+// Fetch 10 unique Punjabi songs, skipping overlapping API results.
+if (category === 'punjabi' && hasMorePunjabi) {
+  const existingIds = new Set(
+    punjabiTracks.map((track) => track.id)
+  );
+
+  let currentPage = punjabiPage;
+  let hasMore = true;
+  let attempts = 0;
+
+  while (newTracks.length < 10 && hasMore && attempts < 5) {
+    const tracks = await searchJioSaavnSongs(
+      'Punjabi songs',
+      10,
+      currentPage
+    );
+
+    currentPage++;
+    attempts++;
+
+    if (tracks.length < 10) {
+      hasMore = false;
+    }
+
+    for (const track of tracks) {
+      if (!track?.id || existingIds.has(track.id)) continue;
+
+      existingIds.add(track.id);
+      newTracks.push(track);
+
+      if (newTracks.length === 10) break;
+    }
+  }
+
+  setPunjabiPage(currentPage);
+  setHasMorePunjabi(hasMore);
+}
+// Fetch 10 unique Bhojpuri songs, skipping overlapping API results.
+if (category === 'bhojpuri' && hasMoreBhojpuri) {
+  const existingIds = new Set(
+    bhojpuriTracks.map((track) => track.id)
+  );
+
+  let currentPage = bhojpuriPage;
+  let hasMore = true;
+  let attempts = 0;
+
+  while (newTracks.length < 10 && hasMore && attempts < 5) {
+    const tracks = await searchJioSaavnSongs(
+      'Bhojpuri songs',
+      10,
+      currentPage
+    );
+
+    currentPage++;
+    attempts++;
+
+    if (tracks.length < 10) {
+      hasMore = false;
+    }
+
+    for (const track of tracks) {
+      if (!track?.id || existingIds.has(track.id)) continue;
+
+      existingIds.add(track.id);
+      newTracks.push(track);
+
+      if (newTracks.length === 10) break;
+    }
+  }
+
+  setBhojpuriPage(currentPage);
+  setHasMoreBhojpuri(hasMore);
+}
+// Fetch the next JioSaavn page for Bhajan and devotional songs.
+if (category === 'bhajan' && hasMoreBhajan) {
+ const devotionalQueries = [
+  'Odia bhajan',
+  'Jagannath bhajan',
+  'Hindi devotional songs',
+  'Shiva bhajan',
+  'Krishna bhajan',
+  'Hanuman bhajan',
+  'Ganesh bhajan',
+  'Durga bhajan',
+  'Lakshmi bhajan',
+  'Saraswati bhajan',
+  'Vishnu bhajan',
+  'Ram bhajan',
+  'Sai baba bhajan',
+  'Shree Ram devotional songs',
+  'Odia devotional songs',
+  'Sambalpuri bhajan',
+  'Mata bhajan',
+  'Navratri bhajan',
+  'Morning bhajan',
+  'Aarti songs',
+];
+
+  const selectedIds = new Set(
+    bhajanTracks.map((track) => track.id)
+  );
+
+  let jioSaavnHasMore = false;
+
+  for (const query of devotionalQueries) {
+    try {
+      const tracks = await searchJioSaavnSongs(
+        query,
+        10,
+        bhajanPage
+      );
+
+      if (tracks.length === 10) {
+        jioSaavnHasMore = true;
+      }
+
+      for (const track of tracks) {
+        if (!track?.id || selectedIds.has(track.id)) {
+          continue;
+        }
+
+        selectedIds.add(track.id);
+        newTracks.push(track);
+      }
+    } catch (error) {
+      console.error(
+        `JioSaavn Bhajan pagination failed (${query}):`,
+        error
+      );
+    }
+  }
+
+  setBhajanPage((previous) => previous + 1);
+  setHasMoreBhajan(jioSaavnHasMore);
+}
+
+// Add new songs without duplicates and count actual additions.
 let addedCount = 0;
 
 const mergeTracks = (previous: AudiusTrack[]) => {
@@ -1085,7 +1126,6 @@ punjabiPage,
 ],
   );
 
- 
 return {
   trendingTracks,
   isLoadingMoreTrending,
