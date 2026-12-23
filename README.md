@@ -1,4 +1,4 @@
-# Spotify Clone – React + TypeScript
+# Sonexa_music – React + TypeScript
 
 This is a React component conversion of the supplied `spotify.html` and `spotify.css` project. The original image assets are preserved in `public/assets`.
 
