@@ -302,7 +302,7 @@ await new Promise(resolve => setTimeout(resolve, 300));
   });
 }, []);
 
-// Process one voice command, then resume wake-word listening.
+// Process one voice command, then keep the microphone off.
 const processVoiceCommand = useCallback(async (command: string) => {
   if (processingCommandRef.current) return;
 
@@ -337,45 +337,13 @@ const processVoiceCommand = useCallback(async (command: string) => {
     await onCommandRef.current(command);
   } catch (error) {
     console.error('Sonexa command processing error:', error);
-  } finally {
+   } finally {
     processingCommandRef.current = false;
+    listeningRef.current = false;
+    wakeWordRef.current = false;
 
-    // Resume wake-word listening after command processing.
-    commandResumeTimerRef.current = window.setTimeout(async () => {
-      commandResumeTimerRef.current = null;
-
-      if (
-        !resumeAfterCommandRef.current ||
-        listeningRef.current
-      ) {
-        return;
-      }
-
-      try {
-        wakeWordRef.current = false;
-        listeningRef.current = true;
-
-        if (nativeAndroidRef.current) {
-          await SonexaVoice.startListening();
-        } else {
-          if (!recognitionRef.current) {
-            listeningRef.current = false;
-            return;
-          }
-
-          recognitionRef.current.start();
-        }
-
-        setIsListening(true);
-        setVoiceStatus('Listening for "Hello Sonexa"...');
-      } catch (error) {
-        listeningRef.current = false;
-        setIsListening(false);
-
-        console.error('Could not resume voice recognition:', error);
-        setVoiceStatus('Could not restart microphone');
-      }
-    }, 2000);
+    setIsListening(false);
+    setVoiceStatus('Microphone is off');
   }
 }, []);
 
@@ -425,24 +393,34 @@ useEffect(() => {
             if (processingCommandRef.current) return;
 
             if (!wakeWordRef.current) {
-              const hasWakeWord =
-                /^hello\s+sonexa(?:\s|$)/i.test(normalizedTranscript);
+            const wakeWordMatch = normalizedTranscript.match(
+  /^hello(?:\s+(?:sonexa|sonic(?:\s+sir)?)(?:\s+|$)|$)/i
+);
+console.log('[SONEXA DEBUG] Wake phrase check:', {
+  transcript: normalizedTranscript,
+  matched: Boolean(wakeWordMatch),
+});
 
-              if (!hasWakeWord) return;
+if (!wakeWordMatch) return;
 
-              const commandAfterWakeWord = normalizedTranscript
-                .replace(/^hello\b/i, '')
-                .replace(/^sonexa\b/i, '')
-                .trim();
+const commandAfterWakeWord = normalizedTranscript
+  .slice(wakeWordMatch[0].length)
+  .trim();
 
               if (!commandAfterWakeWord) {
-                setVoiceStatus('Sonexa is responding...');
+  setVoiceStatus('Sonexa is responding...');
 
-                void (async () => {
-  try {
-                  await SonexaVoice.stopListening();
+  void (async () => {
+    try {
+      console.log('[SONEXA DEBUG] Wake phrase detected. Stopping microphone.');
 
-                  await speak('OK, Master!');
+      await SonexaVoice.stopListening();
+
+      console.log('[SONEXA DEBUG] Microphone stopped. Starting TTS.');
+
+      await speak('Yes, Master!');
+
+      console.log('[SONEXA DEBUG] TTS finished.');
 
                   if (
                     !isActive ||
@@ -461,27 +439,32 @@ useEffect(() => {
                     );
                   }
 
-                  commandInactivityTimerRef.current =
-                    window.setTimeout(() => {
-                      commandInactivityTimerRef.current = null;
+                 commandInactivityTimerRef.current =
+  window.setTimeout(() => {
+    commandInactivityTimerRef.current = null;
 
-                      if (
-                        !listeningRef.current ||
-                        !resumeAfterCommandRef.current ||
-                        processingCommandRef.current
-                      ) {
-                        return;
-                      }
+    if (
+      !listeningRef.current ||
+      !resumeAfterCommandRef.current ||
+      processingCommandRef.current
+    ) {
+      return;
+    }
 
-                      wakeWordRef.current = false;
-                      setVoiceStatus(
-                        'Listening for "Hello Sonexa"...'
-                      );
+    // Automatically turn OFF the microphone after 10 seconds.
+    wakeWordRef.current = false;
+    listeningRef.current = false;
 
-                      void SonexaVoice.startListening();
-                    }, 10000);
+    void SonexaVoice.stopListening().catch(error => {
+      console.error('Could not stop Android recognition:', error);
+    });
 
-                 await SonexaVoice.startListening();
+    setIsListening(false);
+    setVoiceStatus('Microphone is off');
+
+  }, 10000);
+
+    await SonexaVoice.startListening();
   } catch (error) {
     console.error('Sonexa wake-word response error:', error);
     setVoiceStatus('Could not respond to wake word');
@@ -592,21 +575,21 @@ if (data.code === 9) {
           .replace(/\s+/g, ' ')
           .trim();
 
-        const hasWakeWord =
-          /^hello\s+sonexa(?:\s|$)/i.test(normalizedTranscript);
+      const wakeWordMatch = normalizedTranscript.match(
+  /^hello(?:\s+(?:sonexa|sonic(?:\s+sir)?)(?:\s+|$)|$)/i
+);
 
-        if (!hasWakeWord) return;
+if (!wakeWordMatch) return;
 
-        const commandAfterWakeWord = normalizedTranscript
-          .replace(/^hello\b/i, '')
-          .replace(/^sonexa\b/i, '')
-          .trim();
+const commandAfterWakeWord = normalizedTranscript
+  .slice(wakeWordMatch[0].length)
+  .trim();
 
         if (!commandAfterWakeWord) {
           setVoiceStatus('Sonexa is responding...');
 
           void (async () => {
-            await speak('OK, Master!');
+            await speak('Yes, Master!');
 
             if (
               listeningRef.current &&
@@ -622,23 +605,32 @@ if (data.code === 9) {
                 );
               }
 
-              commandInactivityTimerRef.current =
-                window.setTimeout(() => {
-                  commandInactivityTimerRef.current = null;
+             commandInactivityTimerRef.current =
+  window.setTimeout(() => {
+    commandInactivityTimerRef.current = null;
 
-                  if (
-                    !listeningRef.current ||
-                    !resumeAfterCommandRef.current ||
-                    processingCommandRef.current
-                  ) {
-                    return;
-                  }
+    if (
+      !listeningRef.current ||
+      !resumeAfterCommandRef.current ||
+      processingCommandRef.current
+    ) {
+      return;
+    }
 
-                  wakeWordRef.current = false;
-                  setVoiceStatus(
-                    'Listening for "Hello Sonexa"...'
-                  );
-                }, 10000);
+    // Automatically turn OFF the microphone after 10 seconds.
+    wakeWordRef.current = false;
+    listeningRef.current = false;
+
+   try {
+  recognitionRef.current?.stop();
+} catch (error) {
+  console.warn('Could not stop browser recognition:', error);
+}
+
+    setIsListening(false);
+    setVoiceStatus('Microphone is off');
+
+  }, 10000);
             }
           })();
 
@@ -734,6 +726,10 @@ if (data.code === 9) {
 
   // Start microphone
 const startListening = useCallback(async () => {
+  console.log(
+  '[VOICE DEBUG] startListening() was called',
+  new Error().stack
+);
   if (listeningRef.current) return;
 
   resumeAfterCommandRef.current = true;
@@ -751,7 +747,7 @@ const startListening = useCallback(async () => {
       await SonexaVoice.startListening();
 
       setIsListening(true);
-      setVoiceStatus('Listening for "Hello Sonexa"...');
+      setVoiceStatus('Listening for "Hello"...');
     } catch (error) {
       listeningRef.current = false;
 
@@ -774,7 +770,7 @@ const startListening = useCallback(async () => {
     recognitionRef.current.start();
 
     setIsListening(true);
-    setVoiceStatus('Listening for "Hello Sonexa"...');
+    setVoiceStatus('Listening for "Hello"...');
   } catch (error) {
     listeningRef.current = false;
 
@@ -843,13 +839,8 @@ if (!nativeListenersReadyRef.current) {
         // Native Android TextToSpeech greeting.
         await speak('Hello, Master!');
 
-        if (
-          isActive &&
-          resumeAfterCommandRef.current &&
-          nativeListenersReadyRef.current
-        ) {
-          await startListening();
-        }
+        // Keep the microphone OFF after the startup greeting.
+        setVoiceStatus('Sonexa is ready');
       } catch (error) {
         console.error('Android voice initialization error:', error);
         setVoiceStatus('Could not initialize voice assistant');
@@ -861,7 +852,7 @@ if (!nativeListenersReadyRef.current) {
     return () => {
       isActive = false;
     };
-  }, [startListening, speak]);
+  }, [speak]);
 
 // Stop microphone
 const stopListening = useCallback(() => {

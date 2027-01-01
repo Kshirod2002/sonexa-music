@@ -10,7 +10,7 @@ import PlaylistSection from './components/PlaylistSection';
 import MusicPlayer from './components/MusicPlayer';
 import ArtistsContent from './components/ArtistsContent';
 import { AnimatePresence, motion } from 'framer-motion';
-import { LogOut } from 'lucide-react';
+import { LogOut, WifiOff } from 'lucide-react';
 import {
   useSupabaseMusic,
   toSonexaTrack,
@@ -47,6 +47,26 @@ export default function App() {
   const androidBackPressTimeRef = useRef(0);
   const [showAndroidExitHint, setShowAndroidExitHint] =
     useState(false);
+    // Monitor internet connection status.
+const [isOffline, setIsOffline] = useState(!navigator.onLine);
+
+useEffect(() => {
+  const handleOnline = () => {
+    setIsOffline(false);
+  };
+
+  const handleOffline = () => {
+    setIsOffline(true);
+  };
+
+  window.addEventListener('online', handleOnline);
+  window.addEventListener('offline', handleOffline);
+
+  return () => {
+    window.removeEventListener('online', handleOnline);
+    window.removeEventListener('offline', handleOffline);
+  };
+}, []);
   // Automatically hide Android exit hint after 2 seconds.
   useEffect(() => {
     if (!showAndroidExitHint) return;
@@ -628,7 +648,8 @@ export default function App() {
   };
 
   // Main application layout.
-  return (
+return (
+  <>
     <div
       id="home"
       className="flex h-screen min-h-0 w-full overflow-hidden bg-[#090914] text-white"
@@ -875,10 +896,40 @@ export default function App() {
               </p>
             </div>
 
-            <div className="ml-1 h-2 w-2 shrink-0 rounded-full bg-purple-400 shadow-[0_0_10px_rgba(192,132,252,0.8)]" />
+          <div className="ml-1 h-2 w-2 shrink-0 rounded-full bg-purple-400 shadow-[0_0_10px_rgba(192,132,252,0.8)]" />
           </motion.div>
         )}
       </AnimatePresence>
     </div>
-  );
+
+    {/* Full-screen offline page */}
+    {isOffline && (
+      <div className="fixed inset-0 z-[99999] flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#090914] px-6 text-center text-white">
+        <div className="mb-8 flex h-28 w-28 items-center justify-center rounded-full border border-purple-400/20 bg-purple-500/10 shadow-[0_0_60px_rgba(139,92,246,0.15)]">
+          <WifiOff size={52} className="text-purple-400" />
+        </div>
+
+        <h1 className="text-3xl font-bold tracking-tight">
+          You're Offline
+        </h1>
+
+        <p className="mt-4 max-w-sm text-sm leading-6 text-gray-400">
+          No internet connection. Please check your network
+          and try again.
+        </p>
+
+        <div className="mt-8 flex items-center gap-2 rounded-full border border-red-400/20 bg-red-500/10 px-5 py-3">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-red-400" />
+          <span className="text-xs font-semibold text-red-300">
+            No Internet Connection
+          </span>
+        </div>
+
+        <p className="mt-8 text-xs text-gray-500">
+          Sonexa Music · Waiting for connection...
+        </p>
+      </div>
+    )}
+  </>
+);
 }

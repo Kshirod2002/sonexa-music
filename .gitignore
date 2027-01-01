@@ -19,3 +19,5 @@ supabase/.temp/
 
 # Android IDE files
 android/.idea/
+# Sonexa voice diagnostic logs
+android/sonexa-voice-log.txt
